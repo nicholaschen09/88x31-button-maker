@@ -141,12 +141,14 @@ $("addbtn").onclick = () => {
   sel = scene.layers.length - 1;
   rebuildLayers(); rebuildProps(); showProps(); autosave();
 };
-$("ldel").onclick = () => {
-  if (sel < 0 || !scene.layers.length) return;
-  scene.layers.splice(sel, 1);
-  sel = Math.min(sel, scene.layers.length - 1);
+function deleteLayer(index) {
+  if (index < 0 || index >= scene.layers.length) return;
+  scene.layers.splice(index, 1);
+  if (sel === index) sel = Math.min(index, scene.layers.length - 1);
+  else if (sel > index) sel--;
   rebuildLayers(); rebuildProps(); autosave();
-};
+}
+$("ldel").onclick = () => deleteLayer(sel);
 $("lup").onclick = () => moveLayer(1);
 $("ldown").onclick = () => moveLayer(-1);
 function moveLayer(d) {
@@ -171,7 +173,13 @@ function rebuildLayers() {
     const span = document.createElement("span");
     span.textContent = layer.name;
     span.onclick = () => { sel = i; rebuildLayers(); rebuildProps(); showProps(); };
-    li.appendChild(cb); li.appendChild(span);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "layer-delete";
+    remove.textContent = "Delete";
+    remove.setAttribute("aria-label", "Delete " + layer.name);
+    remove.onclick = (event) => { event.stopPropagation(); deleteLayer(i); };
+    li.appendChild(cb); li.appendChild(span); li.appendChild(remove);
     ul.appendChild(li);
   }
 }

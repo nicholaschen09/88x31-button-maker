@@ -248,3 +248,5 @@ select{background-repeat:no-repeat;background-position:right 10px center;backgro
 .project-bar .template-control span{white-space:nowrap}
 .project-bar .primary-button{white-space:nowrap}
 @media(max-width:560px){.brand strong{font-size:23px}.project-bar{flex-wrap:wrap}.project-bar .project-name-wrap,.project-bar .top-actions{flex-basis:100%}}
+#layerlist .layer-delete{flex:none;border:1px solid #111;border-radius:0;background:#fff;color:#111;padding:4px 7px;font-size:12px;font-weight:500}
+#layerlist .layer-delete:hover{background:#ff5fa8}
