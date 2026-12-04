@@ -56,6 +56,81 @@
     event.target.value = "";
   });
 
+  const importDialog = $("image-import-dialog");
+  const importCanvas = $("image-import-canvas");
+  const importContext = importCanvas.getContext("2d");
+  let pendingImport = null;
+  function drawImportPreview() {
+    if (!pendingImport) return;
+    const { image, fit, scaling, zoom, offsetX, offsetY } = pendingImport;
+    const scaleX = 88 / image.naturalWidth;
+    const scaleY = 31 / image.naturalHeight;
+    const baseScale = fit === "cover" ? Math.max(scaleX, scaleY) : Math.min(scaleX, scaleY);
+    const width = fit === "stretch" ? 88 * zoom : image.naturalWidth * baseScale * zoom;
+    const height = fit === "stretch" ? 31 * zoom : image.naturalHeight * baseScale * zoom;
+    importContext.clearRect(0, 0, importCanvas.width, importCanvas.height);
+    importContext.save();
+    importContext.scale(5, 5);
+    importContext.imageSmoothingEnabled = scaling === "smooth";
+    importContext.imageSmoothingQuality = "high";
+    importContext.drawImage(image, (88 - width) / 2 + offsetX, (31 - height) / 2 + offsetY, width, height);
+    importContext.restore();
+  }
+  function openImagePreview(image) {
+    return new Promise((resolve) => {
+      pendingImport = { image, fit: "contain", scaling: "pixelated", zoom: 1, offsetX: 0, offsetY: 0 };
+      const fitInput = $("image-import-fit");
+      const scalingInput = $("image-import-scaling");
+      const zoomInput = $("image-import-zoom");
+      const update = () => {
+        if (!pendingImport) return;
+        pendingImport.fit = fitInput.value;
+        pendingImport.scaling = scalingInput.value;
+        pendingImport.zoom = Number(zoomInput.value) / 100;
+        $("image-import-zoom-value").value = zoomInput.value + "%";
+        drawImportPreview();
+      };
+      fitInput.value = "contain";
+      scalingInput.value = "pixelated";
+      zoomInput.value = "100";
+      $("image-import-zoom-value").value = "100%";
+      fitInput.oninput = update;
+      scalingInput.oninput = update;
+      zoomInput.oninput = update;
+      $("image-import-reset").onclick = () => {
+        pendingImport.offsetX = 0;
+        pendingImport.offsetY = 0;
+        drawImportPreview();
+      };
+      importCanvas.onpointerdown = (event) => {
+        if (!pendingImport) return;
+        importCanvas.setPointerCapture(event.pointerId);
+        pendingImport.drag = { x: event.clientX, y: event.clientY };
+      };
+      importCanvas.onpointermove = (event) => {
+        if (!pendingImport?.drag) return;
+        const bounds = importCanvas.getBoundingClientRect();
+        pendingImport.offsetX += (event.clientX - pendingImport.drag.x) / bounds.width * 88;
+        pendingImport.offsetY += (event.clientY - pendingImport.drag.y) / bounds.height * 31;
+        pendingImport.drag = { x: event.clientX, y: event.clientY };
+        drawImportPreview();
+      };
+      importCanvas.onpointerup = importCanvas.onpointercancel = () => {
+        if (pendingImport) pendingImport.drag = null;
+      };
+      const result = () => {
+        const value = pendingImport;
+        pendingImport = null;
+        resolve(value);
+      };
+      importDialog.addEventListener("close", result, { once: true });
+      $("image-import-add").onclick = () => importDialog.close();
+      $("image-import-cancel").onclick = $("image-import-close").onclick = () => importDialog.close();
+      drawImportPreview();
+      importDialog.showModal();
+    });
+  }
+
   async function importImage(file) {
     if (!file.type.startsWith("image/")) {
       studio.setTip("Choose an image file to import.");
@@ -68,16 +143,20 @@
       image = new Image();
       image.src = objectURL;
       await image.decode();
+      const settings = await openImagePreview(image);
+      if (!settings) return;
       const canvas = document.createElement("canvas");
       canvas.width = 88;
       canvas.height = 31;
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
-      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingEnabled = settings.scaling === "smooth";
       ctx.imageSmoothingQuality = "high";
-      const scale = Math.min(88 / image.naturalWidth, 31 / image.naturalHeight);
-      const w = Math.max(1, Math.round(image.naturalWidth * scale));
-      const h = Math.max(1, Math.round(image.naturalHeight * scale));
-      ctx.drawImage(image, Math.floor((88 - w) / 2), Math.floor((31 - h) / 2), w, h);
+      const scaleX = 88 / image.naturalWidth;
+      const scaleY = 31 / image.naturalHeight;
+      const baseScale = settings.fit === "cover" ? Math.max(scaleX, scaleY) : Math.min(scaleX, scaleY);
+      const w = settings.fit === "stretch" ? 88 * settings.zoom : image.naturalWidth * baseScale * settings.zoom;
+      const h = settings.fit === "stretch" ? 31 * settings.zoom : image.naturalHeight * baseScale * settings.zoom;
+      ctx.drawImage(image, (88 - w) / 2 + settings.offsetX, (31 - h) / 2 + settings.offsetY, w, h);
       const layer = studio.addLayer("PixelArt");
       layer.name = "Image: " + (file.name.replace(/\.[^.]+$/, "").slice(0, 24) || "Untitled");
       layer.frames[0].set(ctx.getImageData(0, 0, 88, 31).data);

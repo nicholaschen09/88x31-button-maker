@@ -114,6 +114,18 @@
       <div class="workspace-footer"><span>DRAW · ANIMATE · EXPORT</span><span>Everything stays in your browser.</span></div>
     </main>
   </div>
+  <dialog id="image-import-dialog" aria-labelledby="image-import-title">
+    <div class="image-import-head"><div><span class="eyebrow">IMAGE IMPORT</span><h2 id="image-import-title">Adjust image</h2></div><button id="image-import-close" type="button" aria-label="Cancel image import">×</button></div>
+    <p class="image-import-help">Drag the preview to reposition. Choose how it fits the 88 × 31 badge.</p>
+    <div class="image-import-preview"><canvas id="image-import-canvas" width="440" height="155" aria-label="Image import preview"></canvas></div>
+    <div class="image-import-controls">
+      <label>Fit<select id="image-import-fit" aria-label="Image fit"><option value="contain">Contain</option><option value="cover">Crop to fill</option><option value="stretch">Stretch</option></select></label>
+      <label>Scaling<select id="image-import-scaling" aria-label="Image scaling"><option value="pixelated">Pixelated</option><option value="smooth">Smooth</option></select></label>
+      <label class="image-import-zoom">Zoom <input id="image-import-zoom" type="range" min="50" max="300" step="10" value="100"><output id="image-import-zoom-value" for="image-import-zoom">100%</output></label>
+      <button id="image-import-reset" type="button">Reset position</button>
+    </div>
+    <div class="image-import-actions"><button id="image-import-cancel" type="button">Cancel</button><button id="image-import-add" class="small-primary" type="button">Add image</button></div>
+  </dialog>
   <footer class="site-credit">Made by <a href="https://twitter.com/nicholaschen__" target="_blank" rel="noreferrer">nicholaschen__</a></footer>
 </div>
 <script src="./shape-geometry.js"></script>
