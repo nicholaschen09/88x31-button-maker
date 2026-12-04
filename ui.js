@@ -2,6 +2,7 @@
 "use strict";
 (function () {
 const E = window.BadgeEngine;
+const TEMPLATES = window.BadgeTemplates;
 const W = E.W, H = E.H;
 const $ = (id) => document.getElementById(id);
 
@@ -12,7 +13,7 @@ window.onerror = function (msg, src, line) {
 };
 
 // ---------------------------------------------------------------- state
-let scene = E.TEMPLATES[1][1]();
+let scene = TEMPLATES[1][1]();
 let t = 0, playing = true, sel = scene.layers.length - 1;
 const pix = { frame: 0, brush: [255, 255, 255, 255], size: 1, eraser: false, onion: true, scrubbed: false, undo: [] };
 let lastTick = performance.now();
@@ -115,7 +116,7 @@ function showProps() { $("tab-props").click(); }
 // ---------------------------------------------------------------- templates
 const tplSel = $("tpl");
 let activeTemplate = 1;
-E.TEMPLATES.forEach(([name], i) => {
+TEMPLATES.forEach(([name], i) => {
   const o = document.createElement("option");
   o.value = i; o.textContent = name;
   tplSel.appendChild(o);
@@ -123,8 +124,8 @@ E.TEMPLATES.forEach(([name], i) => {
 tplSel.value = 1;
 tplSel.onchange = () => loadTemplate(parseInt(tplSel.value, 10));
 const examples = $("template-examples");
-const exampleStart = Math.max(0, E.TEMPLATES.length - 5);
-E.TEMPLATES.slice(exampleStart).forEach(([name, makeScene], offset) => {
+const exampleStart = Math.max(0, TEMPLATES.length - 5);
+TEMPLATES.slice(exampleStart).forEach(([name, makeScene], offset) => {
   const index = exampleStart + offset;
   const button = document.createElement("button");
   button.type = "button";
@@ -147,7 +148,7 @@ function loadTemplate(i) {
   examples.querySelectorAll(".example-button").forEach((button, offset) => {
     button.classList.toggle("active", exampleStart + offset === i);
   });
-  scene = E.TEMPLATES[i][1]();
+  scene = TEMPLATES[i][1]();
   t = 0; sel = scene.layers.length - 1;
   setCanvasTool("move");
   $("dur").value = scene.duration;
@@ -252,7 +253,19 @@ function rebuildProps() {
   const animatable = layer.constructor.TYPE === "PixelArt" || layer.constructor.TYPE === "ShapeLayer";
   const colorMode = layer.animation === "Color fade" || layer.animation === "Color swap";
   for (const p of layer.constructor.PARAMS) {
-    if (p.name === "offset_x") {
+    if (layer.constructor.TYPE === "ShapeLayer" && p.name === "x") {
+      const heading = document.createElement("h3");
+      heading.className = "prop-heading";
+      heading.textContent = "Position";
+      box.appendChild(heading);
+    }
+    if (layer.constructor.TYPE === "ShapeLayer" && p.name === "w") {
+      const heading = document.createElement("h3");
+      heading.className = "prop-heading";
+      heading.textContent = "Size";
+      box.appendChild(heading);
+    }
+    if (p.name === "offset_x" && layer.constructor.TYPE !== "ShapeLayer") {
       const heading = document.createElement("h3");
       heading.className = "prop-heading";
       heading.textContent = "Position";
