@@ -56,6 +56,7 @@
     <main class="main-area">
       <div class="workspace-top"><div><span class="eyebrow">WORKSPACE / LIVE PREVIEW</span><h2>Design a tiny animated button.</h2></div><div class="work-badge">CLIENT-SIDE EDITOR</div></div>
       <div class="quick-tools" role="toolbar" aria-label="Quick add tools">
+        <button id="quick-move" class="tool-button active" type="button"><span class="tool-icon">✥</span><span>Move</span></button>
         <button id="quick-draw" class="tool-button" type="button"><span class="tool-icon">✎</span><span>Draw</span></button>
         <button id="quick-text" class="tool-button" type="button"><span class="tool-icon">T</span><span>Text</span></button>
         <button id="quick-shape" class="tool-button" type="button"><span class="tool-icon">▣</span><span>Shape</span></button>
@@ -71,9 +72,9 @@
       </div>
 
       <div class="canvas-card">
-        <div class="canvas-card-top"><div><span class="canvas-label">CANVAS</span><span class="canvas-sub">Click and drag to draw on a pixel layer</span></div><span class="canvas-size">88 × 31 px</span></div>
+        <div class="canvas-card-top"><div><span class="canvas-label">CANVAS</span><span class="canvas-sub">Select a layer, then drag with Move to position it</span></div><span class="canvas-size">88 × 31 px</span></div>
         <div id="stage" aria-label="Editable enlarged badge preview"><canvas id="view" width="88" height="31"></canvas></div>
-        <div class="canvas-bottom"><div class="tip"><span class="tip-spark">✦</span><span id="canvas-tip">Choose Draw to start painting with your cursor, or drop an image here.</span></div><span>PIXEL PERFECT PREVIEW</span></div>
+        <div class="canvas-bottom"><div class="tip"><span class="tip-spark">✦</span><span id="canvas-tip">Select a layer and drag to move it. Choose Draw to paint, or drop an image here.</span></div><span>PIXEL PERFECT PREVIEW</span></div>
       </div>
 
       <div class="preview-card"><div class="preview-title"><span class="eyebrow">REAL SIZE</span><h3>How it looks on a page</h3></div><div class="real-preview"><canvas id="actual" width="88" height="31"></canvas></div><span class="real-size-label">1:1 · 88 × 31</span></div>
@@ -82,7 +83,7 @@
       <div class="workspace-footer"><span>DRAW · ANIMATE · EXPORT</span><span>Everything stays in your browser.</span></div>
     </main>
   </div>
-  <section id="guide" class="guide"><h2>How it works</h2><p>Start from a template or a blank badge. Add layers for backgrounds, text, borders, and effects. Draw directly on the canvas, or import an image. Select a drawing or shape layer and choose an animation in Edit layer. Preview the result, then export a GIF, PNG, sprite sheet, or editable JSON project.</p></section>
+  <section id="guide" class="guide"><h2>How it works</h2><p>Start from a template or a blank badge. Add layers for backgrounds, text, borders, and effects. Images become separate layers. Select any layer and drag it with Move, or adjust its X/Y offset in Edit layer. Choose Draw to paint on a drawing layer. Select a drawing or shape layer to animate it, then export a GIF, PNG, sprite sheet, or editable JSON project.</p></section>
 </div>
 <script src="./engine.js"></script>
 <script src="./ui.js"></script>

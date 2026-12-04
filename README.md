@@ -8,7 +8,8 @@ A browser-only editor for animated 88×31 web badges. The interface uses a simpl
 - Rectangle, circle, rhombus, and heart layers with editable position, size, fill, and border
 - Pulse, color fade, color swap, and blink effects for drawing and shape layers
 - Cursor drawing with brush sizes, eraser, frame controls, onion skin, and undo
-- Image import by file picker, drag and drop, or paste
+- Image import by file picker, drag and drop, or paste; each image gets its own layer
+- Move any layer by dragging with the Move tool or entering exact X/Y offsets
 - Real-size and enlarged previews with a timeline
 - GIF, PNG, sprite sheet plus CSS, and editable JSON exports
 - Browser-local autosave

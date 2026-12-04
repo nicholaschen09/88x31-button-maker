@@ -20,23 +20,29 @@
 
   function draw() {
     if (studio.scene.layers[studio.selection]?.constructor.TYPE !== "PixelArt") studio.addLayer("PixelArt");
+    studio.setTool("draw");
     openEditor();
-    studio.setTip("Drag to paint. Open Edit layer to pulse, blink, or change its colors.");
-    $("quick-draw").classList.add("active");
+    studio.setTip("Drag to paint this drawing layer. Choose Move to position it.");
   }
+  $("quick-move").addEventListener("click", () => {
+    studio.setTool("move");
+    studio.setTip("Drag the selected layer to move it. Fine-tune X/Y in Edit layer.");
+  });
   $("quick-draw").addEventListener("click", draw);
   $("quick-text").addEventListener("click", () => {
     studio.addLayer("TextLayer");
+    studio.setTool("move");
     openEditor();
-    studio.setTip("Edit the text, position, color, and animation in the layer panel.");
+    studio.setTip("Drag to position this text layer, or fine-tune it in Edit layer.");
   });
   function addShape(kind) {
     const layer = studio.addLayer("ShapeLayer");
     layer.shape = kind;
     layer.name = kind;
     studio.refresh();
+    studio.setTool("move");
     openEditor();
-    studio.setTip("Edit the " + kind.toLowerCase() + " shape's colors, size, and animation in Edit layer.");
+    studio.setTip("Drag to position this " + kind.toLowerCase() + ", or fine-tune it in Edit layer.");
   }
   $("quick-shape").addEventListener("click", () => addShape("Rectangle"));
   $("shape-kind").addEventListener("change", (event) => {
@@ -73,11 +79,12 @@
       const h = Math.max(1, Math.round(image.naturalHeight * scale));
       ctx.drawImage(image, Math.floor((88 - w) / 2), Math.floor((31 - h) / 2), w, h);
       const layer = studio.addLayer("PixelArt");
-      layer.name = file.name.replace(/\.[^.]+$/, "").slice(0, 30) || "Imported image";
+      layer.name = "Image: " + (file.name.replace(/\.[^.]+$/, "").slice(0, 24) || "Untitled");
       layer.frames[0].set(ctx.getImageData(0, 0, 88, 31).data);
       studio.refresh();
+      studio.setTool("move");
       openEditor();
-      studio.setTip("Image added as a paintable pixel layer. Drag to draw on top of it.");
+      studio.setTip("Image added as its own layer. Drag to move it; choose Draw to paint on it.");
     } catch (error) {
       studio.setTip("This image could not be imported. Try PNG, JPEG, GIF, or WebP.");
     } finally {
@@ -123,13 +130,14 @@
     if (event.target.closest("#layerlist")) {
       setTimeout(() => {
         const isPixel = studio.scene.layers[studio.selection]?.constructor.TYPE === "PixelArt";
-        studio.setTip(isPixel ? "Drag across the canvas to paint this layer." : "Select Draw to add a paintable pixel layer.");
+        studio.setTip(isPixel ? "Drag to move this drawing. Choose Draw to paint on it." : "Drag to move the selected layer.");
       }, 0);
     }
   });
   document.addEventListener("keydown", (event) => {
     if (event.target.matches("input,textarea,select,[contenteditable]")) return;
     if (event.key.toLowerCase() === "b") draw();
+    if (event.key.toLowerCase() === "m") $("quick-move").click();
     if (event.key.toLowerCase() === "e") $("quick-eraser").click();
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z" && $("pxundo")) {
       event.preventDefault();

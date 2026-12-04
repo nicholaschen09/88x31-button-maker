@@ -260,3 +260,7 @@ select{background-repeat:no-repeat;background-position:right 10px center;backgro
 .draw-options{grid-column:span 2}
 @media(max-width:560px){.shape-picker,.draw-options{grid-column:1/-1}}
 .prop-heading{font-size:14px;font-weight:700;margin:22px 0 13px;padding-top:17px;border-top:1px solid #111}
+.quick-tools{grid-template-columns:repeat(5,1fr)}
+.shape-picker{grid-column:span 2}
+.draw-options{grid-column:span 3}
+@media(max-width:560px){.quick-tools{grid-template-columns:repeat(5,1fr)}.shape-picker,.draw-options{grid-column:1/-1}}

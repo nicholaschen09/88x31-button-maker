@@ -19,6 +19,13 @@ let lastTick = performance.now();
 
 const view = $("view"), vctx = view.getContext("2d");
 const actual = $("actual"), actx = actual.getContext("2d");
+let canvasTool = "move";
+function setCanvasTool(tool) {
+  canvasTool = tool === "draw" ? "draw" : "move";
+  $("quick-move").classList.toggle("active", canvasTool === "move");
+  $("quick-draw").classList.toggle("active", canvasTool === "draw");
+  view.style.cursor = canvasTool === "move" ? "grab" : "crosshair";
+}
 const off = document.createElement("canvas");
 off.width = W; off.height = H;
 const octx = off.getContext("2d");
@@ -47,7 +54,7 @@ function draw() {
   vctx.clearRect(0, 0, view.width, view.height);
   vctx.drawImage(off, 0, 0, view.width, view.height);
   const ed = editingLayer();
-  if (ed && !playing) {
+  if (ed && !playing && canvasTool === "draw") {
     const z = view.width / W;
     if (pix.onion && ed.nFrames() > 1) { // ghost of previous frame
       const prev = ed.frames[(pix.frame - 1 + ed.nFrames()) % ed.nFrames()];
@@ -57,7 +64,7 @@ function draw() {
       oc.width = W; oc.height = H;
       oc.getContext("2d").putImageData(g, 0, 0);
       vctx.globalAlpha = 0.35;
-      vctx.drawImage(oc, 0, 0, view.width, view.height);
+      vctx.drawImage(oc, ed.offset_x * z, ed.offset_y * z, view.width, view.height);
       vctx.globalAlpha = 1;
     }
     vctx.strokeStyle = "rgba(255,255,255,0.10)";
@@ -117,6 +124,7 @@ tplSel.onchange = () => loadTemplate(parseInt(tplSel.value, 10));
 function loadTemplate(i) {
   scene = E.TEMPLATES[i][1]();
   t = 0; sel = scene.layers.length - 1;
+  setCanvasTool("move");
   $("dur").value = scene.duration;
   setPlaying(true);
   rebuildLayers(); rebuildProps(); autosave();
@@ -140,6 +148,7 @@ for (const [key, label] of E.CATEGORIES) {
 $("addbtn").onclick = () => {
   scene.layers.push(new E.REGISTRY[addSel.value]({}));
   sel = scene.layers.length - 1;
+  setCanvasTool("move");
   rebuildLayers(); rebuildProps(); showProps(); autosave();
 };
 function deleteLayer(index) {
@@ -147,6 +156,7 @@ function deleteLayer(index) {
   scene.layers.splice(index, 1);
   if (sel === index) sel = Math.min(index, scene.layers.length - 1);
   else if (sel > index) sel--;
+  setCanvasTool("move");
   rebuildLayers(); rebuildProps(); autosave();
 }
 $("ldel").onclick = () => deleteLayer(sel);
@@ -168,7 +178,7 @@ function rebuildLayers() {
     const layer = scene.layers[i];
     const li = document.createElement("li");
     if (i === sel) li.classList.add("sel");
-    li.onclick = () => { sel = i; rebuildLayers(); rebuildProps(); };
+    li.onclick = () => { sel = i; setCanvasTool("move"); rebuildLayers(); rebuildProps(); };
     const cb = document.createElement("input");
     cb.type = "checkbox"; cb.checked = layer.visible;
     cb.setAttribute("aria-label", "Show " + layer.name);
@@ -180,13 +190,13 @@ function rebuildLayers() {
     choose.textContent = layer.name;
     choose.setAttribute("aria-label", "Select " + layer.name);
     if (i === sel) choose.setAttribute("aria-current", "true");
-    choose.onclick = (event) => { event.stopPropagation(); sel = i; rebuildLayers(); rebuildProps(); };
+    choose.onclick = (event) => { event.stopPropagation(); sel = i; setCanvasTool("move"); rebuildLayers(); rebuildProps(); };
     const edit = document.createElement("button");
     edit.type = "button";
     edit.className = "layer-edit";
     edit.textContent = "Edit";
     edit.setAttribute("aria-label", "Edit " + layer.name);
-    edit.onclick = (event) => { event.stopPropagation(); sel = i; rebuildLayers(); rebuildProps(); showProps(); };
+    edit.onclick = (event) => { event.stopPropagation(); sel = i; setCanvasTool("move"); rebuildLayers(); rebuildProps(); showProps(); };
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "layer-delete";
@@ -217,6 +227,12 @@ function rebuildProps() {
   const animatable = layer.constructor.TYPE === "PixelArt" || layer.constructor.TYPE === "ShapeLayer";
   const colorMode = layer.animation === "Color fade" || layer.animation === "Color swap";
   for (const p of layer.constructor.PARAMS) {
+    if (p.name === "offset_x") {
+      const heading = document.createElement("h3");
+      heading.className = "prop-heading";
+      heading.textContent = "Position";
+      box.appendChild(heading);
+    }
     if (animatable) {
       if ((p.name === "animation_speed" || p.name === "animation_phase") && layer.animation === "None") continue;
       if (p.name === "pulse_amount" && layer.animation !== "Pulse") continue;
@@ -233,6 +249,7 @@ function rebuildProps() {
     if (p.kind === "int" || p.kind === "float") {
       w = document.createElement("input");
       w.type = "number";
+      w.dataset.prop = p.name;
       if (p.extra) { w.min = p.extra[0]; w.max = p.extra[1]; w.step = p.extra[2]; }
       else w.step = p.kind === "int" ? 1 : 0.1;
       w.value = layer[p.name];
@@ -268,6 +285,10 @@ function rebuildProps() {
     }
     r.appendChild(w); box.appendChild(r);
   }
+  const moveHint = document.createElement("p");
+  moveHint.className = "hint";
+  moveHint.textContent = "Use Move to drag this layer on the canvas, or enter an exact offset here.";
+  box.appendChild(moveHint);
   if (animatable && colorMode && layer.constructor.TYPE === "PixelArt") {
     const hint = document.createElement("p");
     hint.className = "hint";
@@ -342,8 +363,8 @@ function paintAt(clientX, clientY) {
   const layer = editingLayer();
   if (!layer) return;
   const r = view.getBoundingClientRect();
-  const x = Math.floor((clientX - r.left) / r.width * W);
-  const y = Math.floor((clientY - r.top) / r.height * H);
+  const x = Math.floor((clientX - r.left) / r.width * W) - Math.round(layer.offset_x || 0);
+  const y = Math.floor((clientY - r.top) / r.height * H) - Math.round(layer.offset_y || 0);
   if (x < 0 || x >= W || y < 0 || y >= H) return;
   const stamp = (px, py) => {
     const radius = Math.floor((pix.size - 1) / 2);
@@ -360,10 +381,32 @@ function paintAt(clientX, clientY) {
   } else stamp(x, y);
   lastPaint = { x, y };
 }
-let stroking = false;
+let stroking = false, moving = null;
+function moveAt(clientX, clientY) {
+  if (!moving) return;
+  const r = view.getBoundingClientRect();
+  moving.layer.offset_x = Math.max(-W, Math.min(W,
+    moving.x + Math.round((clientX - moving.clientX) / r.width * W)));
+  moving.layer.offset_y = Math.max(-H, Math.min(H,
+    moving.y + Math.round((clientY - moving.clientY) / r.height * H)));
+  const xInput = document.querySelector('#props [data-prop="offset_x"]');
+  const yInput = document.querySelector('#props [data-prop="offset_y"]');
+  if (xInput) xInput.value = moving.layer.offset_x;
+  if (yInput) yInput.value = moving.layer.offset_y;
+}
 view.addEventListener("pointerdown", (e) => {
-  const layer = editingLayer();
+  const layer = scene.layers[sel];
   if (!layer) return;
+  if (canvasTool === "move") {
+    e.preventDefault();
+    setPlaying(false);
+    view.setPointerCapture(e.pointerId);
+    moving = { layer, clientX: e.clientX, clientY: e.clientY,
+      x: layer.offset_x || 0, y: layer.offset_y || 0 };
+    view.style.cursor = "grabbing";
+    return;
+  }
+  if (layer.constructor.TYPE !== "PixelArt") return;
   e.preventDefault();
   if (playing) {
     pix.frame = Math.floor(t * layer.fps) % layer.nFrames();
@@ -381,10 +424,16 @@ view.addEventListener("pointerdown", (e) => {
   paintAt(e.clientX, e.clientY);
 });
 view.addEventListener("pointermove", (e) => {
+  if (moving) { e.preventDefault(); moveAt(e.clientX, e.clientY); return; }
   if (stroking) { e.preventDefault(); paintAt(e.clientX, e.clientY); }
 });
-view.addEventListener("pointerup", () => { stroking = false; lastPaint = null; autosave(); });
-view.addEventListener("pointercancel", () => { stroking = false; lastPaint = null; autosave(); });
+function endPointer() {
+  if (moving || stroking) autosave();
+  moving = null; stroking = false; lastPaint = null;
+  view.style.cursor = canvasTool === "move" ? "grab" : "crosshair";
+}
+view.addEventListener("pointerup", endPointer);
+view.addEventListener("pointercancel", endPointer);
 
 // ---------------------------------------------------------------- save/export
 function saveFile(name, mime, u8) {
@@ -444,6 +493,7 @@ function loadProjectJSON(txt) {
   try {
     scene = E.Scene.fromDict(JSON.parse(txt));
     t = 0; sel = scene.layers.length - 1;
+    setCanvasTool("move");
     $("dur").value = scene.duration;
     rebuildLayers(); rebuildProps(); setPlaying(true); autosave();
   } catch (ex) { alert("Could not load project: " + ex.message); }
@@ -471,17 +521,20 @@ window.BadgeStudio = {
   get scene() { return scene; },
   get selection() { return sel; },
   get pix() { return pix; },
+  get tool() { return canvasTool; },
   addLayer(type) {
     const layer = new E.REGISTRY[type]({});
     scene.layers.push(layer);
     sel = scene.layers.length - 1;
+    setCanvasTool("move");
     rebuildLayers(); rebuildProps(); showProps(); autosave();
     return layer;
   },
   selectLayer(index) {
     if (index < 0 || index >= scene.layers.length) return;
-    sel = index; rebuildLayers(); rebuildProps();
+    sel = index; setCanvasTool("move"); rebuildLayers(); rebuildProps();
   },
+  setTool: setCanvasTool,
   refresh() { rebuildLayers(); rebuildProps(); autosave(); },
   rename(name) { scene.name = name.trim() || "untitled"; autosave(); },
   save: autosave,
@@ -494,6 +547,7 @@ window.BadgeStudio = {
 tryRestore();
 $("dur").value = scene.duration;
 fitCanvas();
+setCanvasTool("move");
 rebuildLayers();
 rebuildProps();
 requestAnimationFrame(tick);

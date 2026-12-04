@@ -119,10 +119,11 @@ class Frame {
         const so = (y * sw + x) * 4, a = src[so + 3] / 255;
         if (a === 0) continue;
         const o = (ty * W + tx) * 4, d = this.d;
-        d[o] = src[so] * a + d[o] * (1 - a);
-        d[o + 1] = src[so + 1] * a + d[o + 1] * (1 - a);
-        d[o + 2] = src[so + 2] * a + d[o + 2] * (1 - a);
-        d[o + 3] = 255;
+        const da = d[o + 3] / 255, outA = a + da * (1 - a);
+        d[o] = (src[so] * a + d[o] * da * (1 - a)) / outA;
+        d[o + 1] = (src[so + 1] * a + d[o + 1] * da * (1 - a)) / outA;
+        d[o + 2] = (src[so + 2] * a + d[o + 2] * da * (1 - a)) / outA;
+        d[o + 3] = outA * 255;
       }
     }
   }
@@ -214,7 +215,29 @@ class Scene {
   render(t) {
     t = this.duration > 0 ? ((t % this.duration) + this.duration) % this.duration : 0;
     const img = new Frame([0, 0, 0]);
-    for (const l of this.layers) if (l.visible) l.draw(img, t, this);
+    for (const l of this.layers) {
+      if (!l.visible) continue;
+      const dx = Math.round(l.offset_x || 0), dy = Math.round(l.offset_y || 0);
+      if (!dx && !dy) { l.draw(img, t, this); continue; }
+      const before = img.clone(), after = img.clone(), mask = new Frame();
+      l.draw(after, t, this);
+      l.draw(mask, t, this);
+      const shifted = new Uint8ClampedArray(W * H * 4);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const from = (y * W + x) * 4, tx = x + dx, ty = y + dy;
+        if (tx < 0 || tx >= W || ty < 0 || ty >= H) continue;
+        const to = (ty * W + tx) * 4;
+        if (mask.d[from + 3]) {
+          shifted[to] = mask.d[from]; shifted[to + 1] = mask.d[from + 1];
+          shifted[to + 2] = mask.d[from + 2]; shifted[to + 3] = mask.d[from + 3];
+        } else if (after.d[from] !== before.d[from] || after.d[from + 1] !== before.d[from + 1]
+                   || after.d[from + 2] !== before.d[from + 2]) {
+          shifted[to] = after.d[from]; shifted[to + 1] = after.d[from + 1];
+          shifted[to + 2] = after.d[from + 2]; shifted[to + 3] = 255;
+        }
+      }
+      img.compositeRGBA(shifted, 0, 0, W, H);
+    }
     return img;
   }
   toDict() {
@@ -227,7 +250,10 @@ class Scene {
 
 const REGISTRY = {};
 function register(cls, type, label, category, params) {
-  cls.TYPE = type; cls.LABEL = label; cls.CATEGORY = category; cls.PARAMS = params;
+  cls.TYPE = type; cls.LABEL = label; cls.CATEGORY = category;
+  cls.PARAMS = params.concat([
+    P("offset_x", "int", 0, [-W, W, 1], "move X"),
+    P("offset_y", "int", 0, [-H, H, 1], "move Y")]);
   REGISTRY[type] = cls;
 }
 
