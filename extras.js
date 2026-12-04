@@ -30,10 +30,18 @@
     openEditor();
     studio.setTip("Edit the text, position, color, and animation in the layer panel.");
   });
-  $("quick-shape").addEventListener("click", () => {
-    studio.addLayer("Panel");
+  function addShape(kind) {
+    const layer = studio.addLayer("ShapeLayer");
+    layer.shape = kind;
+    layer.name = kind;
+    studio.refresh();
     openEditor();
-    studio.setTip("Adjust the shape's fill, border, position, and size in the layer panel.");
+    studio.setTip("Adjust the " + kind.toLowerCase() + " shape's size, position, fill, and border in Edit layer.");
+  }
+  $("quick-shape").addEventListener("click", () => addShape("Rectangle"));
+  $("shape-kind").addEventListener("change", (event) => {
+    if (event.target.value) addShape(event.target.value);
+    event.target.value = "";
   });
   $("quick-image").addEventListener("click", () => $("image-file").click());
   $("image-file").addEventListener("change", async (event) => {

@@ -1002,7 +1002,51 @@ class PixelArt extends Layer {
 register(PixelArt, "PixelArt", "Pixel art (hand drawn)", "extra",
   [P("fps", "float", 8, [0.5, 60, 0.5], "frame rate")]);
 
-const CATEGORIES = [["background", "Backgrounds"], ["border", "Borders"],
+class ShapeLayer extends Layer {
+  draw(img) {
+    const x = Math.round(this.x), y = Math.round(this.y);
+    const w = Math.max(1, Math.round(this.w)), h = Math.max(1, Math.round(this.h));
+    const inside = (px, py) => {
+      if (px < x || px >= x + w || py < y || py >= y + h) return false;
+      const u = (px - x + 0.5) / w, v = (py - y + 0.5) / h;
+      const nx = 2 * u - 1, ny = 2 * v - 1;
+      switch (this.shape) {
+        case "Circle": return nx * nx + ny * ny <= 1;
+        case "Rhombus": return Math.abs(nx) + Math.abs(ny) <= 1;
+        case "Heart": {
+          const left = Math.pow((u - 0.28) / 0.26, 2) + Math.pow((v - 0.28) / 0.28, 2) <= 1;
+          const right = Math.pow((u - 0.72) / 0.26, 2) + Math.pow((v - 0.28) / 0.28, 2) <= 1;
+          const point = v >= 0.25 && Math.abs(u - 0.5) <= 0.5 * (1 - v) / 0.75;
+          return left || right || point;
+        }
+        default: return true;
+      }
+    };
+    const border = Math.max(1, Math.round(this.border_width));
+    for (let py = Math.max(0, y); py < Math.min(H, y + h); py++) {
+      for (let px = Math.max(0, x); px < Math.min(W, x + w); px++) {
+        if (!inside(px, py)) continue;
+        let edge = false;
+        if (this.show_border) {
+          for (let dy = -border; dy <= border && !edge; dy++)
+            for (let dx = -border; dx <= border; dx++)
+              if (!inside(px + dx, py + dy)) { edge = true; break; }
+        }
+        img.set(px, py, edge ? this.border : this.fill);
+      }
+    }
+  }
+}
+register(ShapeLayer, "ShapeLayer", "Shape", "shape", [
+  P("shape", "choice", "Rectangle", ["Rectangle", "Circle", "Rhombus", "Heart"]),
+  P("x", "int", 30, [0, W - 1, 1]), P("y", "int", 4, [0, H - 1, 1]),
+  P("w", "int", 28, [1, W, 1], "width"), P("h", "int", 23, [1, H, 1], "height"),
+  P("fill", "color", [255, 95, 168], null, "fill color"),
+  P("border", "color", [18, 18, 18], null, "border color"),
+  P("show_border", "bool", false, null, "show border"),
+  P("border_width", "int", 1, [1, 4, 1], "border width")]);
+
+const CATEGORIES = [["background", "Backgrounds"], ["shape", "Shapes"], ["border", "Borders"],
                     ["text", "Text"], ["extra", "Extras"]];
 
 // ---------------------------------------------------------------- templates
