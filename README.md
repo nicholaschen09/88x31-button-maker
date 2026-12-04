@@ -1,0 +1,18 @@
+# 88×31 Badge Maker
+
+A browser-only editor for animated 88×31 web badges. The interface uses a simple black and white layout with pink accents.
+
+## Features
+
+- 13 starting templates and the original background, text, border, and animation layers
+- Cursor drawing with brush sizes, eraser, frame controls, onion skin, and undo
+- Image import by file picker, drag and drop, or paste
+- Real-size and enlarged previews with a timeline
+- GIF, PNG, sprite sheet plus CSS, and editable JSON exports
+- Browser-local autosave
+
+## Run locally
+
+Open \`index.html\` in a browser, or serve this directory with \`python3 -m http.server 8000\`. The editor has no build step or dependencies.
+
+The layer engine and templates are adapted from the [Dowdy.dev 88×31 Badge Maker](https://dowdy.dev/utilities/badge-maker/). The new interface, direct drawing workflow, and image import were added for this version.

@@ -1,0 +1,440 @@
+/* badge creator mobile — UI layer over engine.js */
+"use strict";
+(function () {
+const E = window.BadgeEngine;
+const W = E.W, H = E.H;
+const $ = (id) => document.getElementById(id);
+
+window.onerror = function (msg, src, line) {
+  const el = $("err");
+  el.style.display = "block";
+  el.textContent = "JS error: " + msg + " (" + (src || "").split("/").pop() + ":" + line + ")";
+};
+
+// ---------------------------------------------------------------- state
+let scene = E.TEMPLATES[1][1]();
+let t = 0, playing = true, sel = scene.layers.length - 1;
+const pix = { frame: 0, brush: [255, 255, 255, 255], size: 1, eraser: false, onion: true, undo: [] };
+let lastTick = performance.now();
+
+const view = $("view"), vctx = view.getContext("2d");
+const actual = $("actual"), actx = actual.getContext("2d");
+const off = document.createElement("canvas");
+off.width = W; off.height = H;
+const octx = off.getContext("2d");
+const imgData = octx.createImageData(W, H);
+
+function editingLayer() {
+  const l = scene.layers[sel];
+  return l && l.constructor.TYPE === "PixelArt" ? l : null;
+}
+
+// ---------------------------------------------------------------- render
+function tick(now) {
+  const dt = Math.min((now - lastTick) / 1000, 0.1);
+  lastTick = now;
+  const ed = editingLayer();
+  if (ed) t = ((pix.frame + 0.001) / Math.max(ed.fps, 0.001)) % scene.duration;
+  else if (playing) t = (t + dt) % scene.duration;
+  draw();
+  requestAnimationFrame(tick);
+}
+function draw() {
+  const frame = scene.render(t);
+  imgData.data.set(frame.d);
+  octx.putImageData(imgData, 0, 0);
+  vctx.imageSmoothingEnabled = false;
+  vctx.clearRect(0, 0, view.width, view.height);
+  vctx.drawImage(off, 0, 0, view.width, view.height);
+  const ed = editingLayer();
+  if (ed) {
+    const z = view.width / W;
+    if (pix.onion && ed.nFrames() > 1) { // ghost of previous frame
+      const prev = ed.frames[(pix.frame - 1 + ed.nFrames()) % ed.nFrames()];
+      const g = octx.createImageData(W, H);
+      g.data.set(prev);
+      const oc = document.createElement("canvas");
+      oc.width = W; oc.height = H;
+      oc.getContext("2d").putImageData(g, 0, 0);
+      vctx.globalAlpha = 0.35;
+      vctx.drawImage(oc, 0, 0, view.width, view.height);
+      vctx.globalAlpha = 1;
+    }
+    vctx.strokeStyle = "rgba(255,255,255,0.10)";
+    vctx.lineWidth = 1;
+    vctx.beginPath();
+    for (let gx = 0; gx <= W; gx++) { vctx.moveTo(gx * z + 0.5, 0); vctx.lineTo(gx * z + 0.5, H * z); }
+    for (let gy = 0; gy <= H; gy++) { vctx.moveTo(0, gy * z + 0.5); vctx.lineTo(W * z, gy * z + 0.5); }
+    vctx.stroke();
+  }
+  actx.imageSmoothingEnabled = false;
+  actx.clearRect(0, 0, W, H);
+  actx.drawImage(off, 0, 0);
+  $("timeline").value = Math.floor(t / scene.duration * 1000);
+  $("timelbl").textContent = t.toFixed(2) + "s";
+}
+function fitCanvas() {
+  const w = $("stage").clientWidth - 2;
+  const z = Math.max(2, Math.floor(w / W));
+  view.width = W * z; view.height = H * z;
+  view.style.width = (W * z) + "px";
+}
+window.addEventListener("resize", fitCanvas);
+
+// ---------------------------------------------------------------- transport
+function setPlaying(on) {
+  playing = on && !editingLayer();
+  $("play").textContent = playing ? "⏸" : "▶";
+}
+$("play").onclick = () => setPlaying(!playing);
+$("timeline").oninput = (e) => {
+  setPlaying(false);
+  t = e.target.value / 1000 * scene.duration;
+};
+$("dur").onchange = (e) => { scene.duration = parseFloat(e.target.value) || 4; };
+
+// ---------------------------------------------------------------- tabs
+for (const name of ["layers", "props", "export"]) {
+  $("tab-" + name).onclick = () => {
+    for (const n of ["layers", "props", "export"]) {
+      $("tab-" + n).classList.toggle("on", n === name);
+      $("p-" + n).classList.toggle("on", n === name);
+    }
+  };
+}
+function showProps() { $("tab-props").click(); }
+
+// ---------------------------------------------------------------- templates
+const tplSel = $("tpl");
+E.TEMPLATES.forEach(([name], i) => {
+  const o = document.createElement("option");
+  o.value = i; o.textContent = name;
+  tplSel.appendChild(o);
+});
+tplSel.value = 1;
+tplSel.onchange = () => loadTemplate(parseInt(tplSel.value, 10));
+function loadTemplate(i) {
+  scene = E.TEMPLATES[i][1]();
+  t = 0; sel = scene.layers.length - 1;
+  $("dur").value = scene.duration;
+  setPlaying(true);
+  rebuildLayers(); rebuildProps(); autosave();
+}
+
+// ---------------------------------------------------------------- layers
+const addSel = $("addsel");
+for (const [key, label] of E.CATEGORIES) {
+  const og = document.createElement("optgroup");
+  og.label = label;
+  for (const type in E.REGISTRY) {
+    const cls = E.REGISTRY[type];
+    if (cls.CATEGORY === key) {
+      const o = document.createElement("option");
+      o.value = type; o.textContent = cls.LABEL;
+      og.appendChild(o);
+    }
+  }
+  addSel.appendChild(og);
+}
+$("addbtn").onclick = () => {
+  scene.layers.push(new E.REGISTRY[addSel.value]({}));
+  sel = scene.layers.length - 1;
+  rebuildLayers(); rebuildProps(); showProps(); autosave();
+};
+$("ldel").onclick = () => {
+  if (sel < 0 || !scene.layers.length) return;
+  scene.layers.splice(sel, 1);
+  sel = Math.min(sel, scene.layers.length - 1);
+  rebuildLayers(); rebuildProps(); autosave();
+};
+$("lup").onclick = () => moveLayer(1);
+$("ldown").onclick = () => moveLayer(-1);
+function moveLayer(d) {
+  const j = sel + d;
+  if (sel < 0 || j < 0 || j >= scene.layers.length) return;
+  const L = scene.layers;
+  [L[sel], L[j]] = [L[j], L[sel]];
+  sel = j;
+  rebuildLayers(); autosave();
+}
+function rebuildLayers() {
+  if ($("project-name")) $("project-name").value = scene.name;
+  const ul = $("layerlist");
+  ul.innerHTML = "";
+  for (let i = scene.layers.length - 1; i >= 0; i--) {
+    const layer = scene.layers[i];
+    const li = document.createElement("li");
+    if (i === sel) li.classList.add("sel");
+    const cb = document.createElement("input");
+    cb.type = "checkbox"; cb.checked = layer.visible;
+    cb.onchange = () => { layer.visible = cb.checked; autosave(); };
+    const span = document.createElement("span");
+    span.textContent = layer.name;
+    span.onclick = () => { sel = i; rebuildLayers(); rebuildProps(); showProps(); };
+    li.appendChild(cb); li.appendChild(span);
+    ul.appendChild(li);
+  }
+}
+
+// ---------------------------------------------------------------- props
+const rgbToHex = (c) => "#" + c.slice(0, 3).map(v =>
+  Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+const hexToRGB = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16),
+                         parseInt(h.slice(5, 7), 16)];
+function rebuildProps() {
+  const box = $("props");
+  box.innerHTML = "";
+  $("pixtools").innerHTML = "";
+  const layer = scene.layers[sel];
+  if (!layer) { box.innerHTML = "<div class='hint'>No layer selected.</div>"; return; }
+  const nameRow = row("name");
+  const nameIn = document.createElement("input");
+  nameIn.type = "text"; nameIn.value = layer.name;
+  nameIn.oninput = () => { layer.name = nameIn.value; rebuildLayers(); };
+  nameRow.appendChild(nameIn); box.appendChild(nameRow);
+  for (const p of layer.constructor.PARAMS) {
+    const r = row(p.label);
+    let w;
+    if (p.kind === "int" || p.kind === "float") {
+      w = document.createElement("input");
+      w.type = "number";
+      if (p.extra) { w.min = p.extra[0]; w.max = p.extra[1]; w.step = p.extra[2]; }
+      else w.step = p.kind === "int" ? 1 : 0.1;
+      w.value = layer[p.name];
+      w.oninput = () => {
+        const v = p.kind === "int" ? parseInt(w.value, 10) : parseFloat(w.value);
+        if (!isNaN(v)) { layer[p.name] = v; autosave(); }
+      };
+    } else if (p.kind === "bool") {
+      w = document.createElement("input");
+      w.type = "checkbox"; w.checked = !!layer[p.name];
+      w.style.flex = "0 0 24px"; w.style.height = "24px";
+      w.onchange = () => { layer[p.name] = w.checked; autosave(); };
+    } else if (p.kind === "color") {
+      w = document.createElement("input");
+      w.type = "color"; w.value = rgbToHex(layer[p.name]);
+      w.oninput = () => { layer[p.name] = hexToRGB(w.value); autosave(); };
+    } else if (p.kind === "choice") {
+      w = document.createElement("select");
+      for (const opt of p.extra) {
+        const o = document.createElement("option");
+        o.value = o.textContent = opt;
+        w.appendChild(o);
+      }
+      w.value = layer[p.name];
+      w.onchange = () => { layer[p.name] = w.value; autosave(); };
+    } else {
+      w = document.createElement("input");
+      w.type = "text"; w.value = layer[p.name];
+      w.oninput = () => { layer[p.name] = w.value; autosave(); };
+    }
+    r.appendChild(w); box.appendChild(r);
+  }
+  if (layer.constructor.TYPE === "PixelArt") {
+    setPlaying(false);
+    pix.frame = Math.min(pix.frame, layer.nFrames() - 1);
+    pix.undo.length = 0;
+    buildPixTools(layer);
+  }
+  function row(labelText) {
+    const r = document.createElement("div");
+    r.className = "row";
+    const l = document.createElement("label");
+    l.textContent = labelText;
+    r.appendChild(l);
+    return r;
+  }
+}
+
+// ---------------------------------------------------------------- pixel editor
+function buildPixTools(layer) {
+  const box = $("pixtools");
+  box.innerHTML =
+    "<div class='grp'><h3>Pixel editor — draw on the preview</h3>" +
+    "<div class='row'><span id='pxlbl' style='flex:1'></span>" +
+    "<button id='pxprev'>◀</button><button id='pxnext'>▶</button></div>" +
+    "<div class='row'><button id='pxblank'>+ blank</button><button id='pxdup'>+ dup</button>" +
+    "<button id='pxdel'>del</button><button id='pxclear'>clear</button></div>" +
+    "<div class='row'><label>brush</label><input id='pxcolor' type='color' value='" +
+    rgbToHex(pix.brush) + "'></div>" +
+    "<div class='row'><button id='pxeraser'>Eraser: off</button>" +
+    "<button id='pxonion'>Onion: " + (pix.onion ? "on" : "off") + "</button>" +
+    "<button id='pxundo'>Undo</button></div>" +
+    "<div class='hint'>Tap/drag on the big preview to paint. Frames animate at the " +
+    "layer's own frame rate.</div></div>";
+  const sync = () => {
+    $("pxlbl").textContent = "frame " + (pix.frame + 1) + " / " + layer.nFrames();
+    $("pxeraser").textContent = "Eraser: " + (pix.eraser ? "ON" : "off");
+    $("pxonion").textContent = "Onion: " + (pix.onion ? "on" : "off");
+  };
+  $("pxprev").onclick = () => { pix.frame = (pix.frame - 1 + layer.nFrames()) % layer.nFrames(); pix.undo.length = 0; sync(); };
+  $("pxnext").onclick = () => { pix.frame = (pix.frame + 1) % layer.nFrames(); pix.undo.length = 0; sync(); };
+  $("pxblank").onclick = () => { layer.addFrame(); pix.frame = layer.nFrames() - 1; sync(); autosave(); };
+  $("pxdup").onclick = () => { layer.addFrame(pix.frame); pix.frame = layer.nFrames() - 1; sync(); autosave(); };
+  $("pxdel").onclick = () => { layer.deleteFrame(pix.frame); pix.frame = Math.min(pix.frame, layer.nFrames() - 1); sync(); autosave(); };
+  $("pxclear").onclick = () => { beginStroke(layer); layer.clearFrame(pix.frame); autosave(); };
+  $("pxcolor").oninput = (e) => { pix.brush = hexToRGB(e.target.value).concat([255]); };
+  $("pxeraser").onclick = () => { pix.eraser = !pix.eraser; sync(); };
+  $("pxonion").onclick = () => { pix.onion = !pix.onion; sync(); };
+  $("pxundo").onclick = () => {
+    const u = pix.undo.pop();
+    if (u && u.frame < layer.nFrames()) { layer.frames[u.frame] = u.data; autosave(); }
+  };
+  sync();
+}
+function beginStroke(layer) {
+  pix.undo.push({ frame: pix.frame, data: new Uint8ClampedArray(layer.frames[pix.frame]) });
+  if (pix.undo.length > 40) pix.undo.shift();
+}
+let lastPaint = null;
+function paintAt(clientX, clientY) {
+  const layer = editingLayer();
+  if (!layer) return;
+  const r = view.getBoundingClientRect();
+  const x = Math.floor((clientX - r.left) / r.width * W);
+  const y = Math.floor((clientY - r.top) / r.height * H);
+  if (x < 0 || x >= W || y < 0 || y >= H) return;
+  const stamp = (px, py) => {
+    const radius = Math.floor((pix.size - 1) / 2);
+    for (let yy = 0; yy < pix.size; yy++)
+      for (let xx = 0; xx < pix.size; xx++)
+        layer.setPixel(pix.frame, px + xx - radius, py + yy - radius,
+          pix.eraser ? [0, 0, 0, 0] : pix.brush);
+  };
+  if (lastPaint) {
+    const steps = Math.max(Math.abs(x - lastPaint.x), Math.abs(y - lastPaint.y));
+    for (let i = 1; i <= steps; i++)
+      stamp(Math.round(lastPaint.x + (x - lastPaint.x) * i / steps),
+            Math.round(lastPaint.y + (y - lastPaint.y) * i / steps));
+  } else stamp(x, y);
+  lastPaint = { x, y };
+}
+let stroking = false;
+view.addEventListener("pointerdown", (e) => {
+  const layer = editingLayer();
+  if (!layer) return;
+  e.preventDefault();
+  view.setPointerCapture(e.pointerId);
+  stroking = true;
+  lastPaint = null;
+  beginStroke(layer);
+  paintAt(e.clientX, e.clientY);
+});
+view.addEventListener("pointermove", (e) => {
+  if (stroking) { e.preventDefault(); paintAt(e.clientX, e.clientY); }
+});
+view.addEventListener("pointerup", () => { stroking = false; lastPaint = null; autosave(); });
+view.addEventListener("pointercancel", () => { stroking = false; lastPaint = null; autosave(); });
+
+// ---------------------------------------------------------------- save/export
+function saveFile(name, mime, u8) {
+  if (window.AndroidBridge && window.AndroidBridge.saveFile) {
+    window.AndroidBridge.saveFile(name, mime, E.b64encode(u8));
+    return;
+  }
+  const blob = new Blob([u8], { type: mime });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+const strBytes = (s) => new TextEncoder().encode(s);
+$("expgif").onclick = () => {
+  const fps = parseInt($("giffps").value, 10);
+  saveFile(scene.name + ".gif", "image/gif", E.exportGIF(scene, fps));
+};
+$("exppng").onclick = () => {
+  off.toBlob((blob) => blob.arrayBuffer().then((buf) =>
+    saveFile(scene.name + "-frame.png", "image/png", new Uint8Array(buf))));
+};
+$("expsheet").onclick = () => {
+  const fps = 30;
+  const n = Math.max(1, Math.round(scene.duration * fps));
+  const c = document.createElement("canvas");
+  c.width = W * n; c.height = H;
+  const cx = c.getContext("2d");
+  const id = cx.createImageData(W, H);
+  for (let i = 0; i < n; i++) {
+    id.data.set(scene.render(i / fps).d);
+    cx.putImageData(id, i * W, 0);
+  }
+  c.toBlob((blob) => blob.arrayBuffer().then((buf) => {
+    saveFile(scene.name + "-sheet.png", "image/png", new Uint8Array(buf));
+    const css = ".badge-" + scene.name + " {\n  width: " + W + "px; height: " + H +
+      "px;\n  background: url('" + scene.name + "-sheet.png') left center;\n" +
+      "  image-rendering: pixelated;\n  animation: badge-" + scene.name + " " +
+      scene.duration + "s steps(" + n + ") infinite;\n}\n@keyframes badge-" +
+      scene.name + " { to { background-position: -" + (W * n) + "px 0; } }\n";
+    saveFile(scene.name + "-sheet.css", "text/css", strBytes(css));
+  }));
+};
+$("projsave").onclick = () =>
+  saveFile(scene.name + ".json", "application/json",
+           strBytes(JSON.stringify(scene.toDict())));
+$("projload").onclick = () => $("projfile").click();
+$("projfile").onchange = (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  f.text().then((txt) => loadProjectJSON(txt));
+  e.target.value = "";
+};
+$("projpaste").onclick = () => loadProjectJSON($("projtext").value);
+function loadProjectJSON(txt) {
+  try {
+    scene = E.Scene.fromDict(JSON.parse(txt));
+    t = 0; sel = scene.layers.length - 1;
+    $("dur").value = scene.duration;
+    rebuildLayers(); rebuildProps(); setPlaying(true); autosave();
+  } catch (ex) { alert("Could not load project: " + ex.message); }
+}
+let autosaveTimer = null;
+function autosave() {
+  clearTimeout(autosaveTimer);
+  autosaveTimer = setTimeout(() => {
+    try { localStorage.setItem("badge-autosave", JSON.stringify(scene.toDict())); }
+    catch (ex) { /* storage unavailable — fine */ }
+  }, 800);
+}
+function tryRestore() {
+  try {
+    const s = localStorage.getItem("badge-autosave");
+    if (s) {
+      scene = E.Scene.fromDict(JSON.parse(s));
+      sel = scene.layers.length - 1;
+    }
+  } catch (ex) { /* fall through to template */ }
+}
+
+// ---------------------------------------------------------------- external controls for the studio shell
+window.BadgeStudio = {
+  get scene() { return scene; },
+  get selection() { return sel; },
+  get pix() { return pix; },
+  addLayer(type) {
+    const layer = new E.REGISTRY[type]({});
+    scene.layers.push(layer);
+    sel = scene.layers.length - 1;
+    rebuildLayers(); rebuildProps(); showProps(); autosave();
+    return layer;
+  },
+  selectLayer(index) {
+    if (index < 0 || index >= scene.layers.length) return;
+    sel = index; rebuildLayers(); rebuildProps();
+  },
+  refresh() { rebuildLayers(); rebuildProps(); autosave(); },
+  rename(name) { scene.name = name.trim() || "untitled"; autosave(); },
+  save: autosave,
+  setBrush(color) { pix.brush = hexToRGB(color).concat([255]); },
+  setEraser(value) { pix.eraser = !!value; if ($("pxeraser")) $("pxeraser").textContent = "Eraser: " + (pix.eraser ? "ON" : "off"); },
+  setBrushSize(value) { pix.size = Math.max(1, Math.min(8, Number(value) || 1)); },
+  setTip(text) { if ($("canvas-tip")) $("canvas-tip").textContent = text; }
+};
+// ---------------------------------------------------------------- boot
+tryRestore();
+$("dur").value = scene.duration;
+fitCanvas();
+rebuildLayers();
+rebuildProps();
+requestAnimationFrame(tick);
+})();
