@@ -114,6 +114,7 @@ function showProps() { $("tab-props").click(); }
 
 // ---------------------------------------------------------------- templates
 const tplSel = $("tpl");
+let activeTemplate = 1;
 E.TEMPLATES.forEach(([name], i) => {
   const o = document.createElement("option");
   o.value = i; o.textContent = name;
@@ -121,7 +122,31 @@ E.TEMPLATES.forEach(([name], i) => {
 });
 tplSel.value = 1;
 tplSel.onchange = () => loadTemplate(parseInt(tplSel.value, 10));
+const examples = $("template-examples");
+const exampleStart = Math.max(0, E.TEMPLATES.length - 5);
+E.TEMPLATES.slice(exampleStart).forEach(([name, makeScene], offset) => {
+  const index = exampleStart + offset;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "example-button";
+  button.setAttribute("aria-label", "Use " + name + " template");
+  const canvas = document.createElement("canvas");
+  canvas.width = W; canvas.height = H;
+  const context = canvas.getContext("2d");
+  const preview = makeScene().render(0);
+  context.putImageData(new ImageData(preview.d, W, H), 0, 0);
+  const label = document.createElement("span");
+  label.textContent = name;
+  button.append(canvas, label);
+  button.onclick = () => loadTemplate(index);
+  examples.appendChild(button);
+});
 function loadTemplate(i) {
+  activeTemplate = i;
+  tplSel.value = i;
+  examples.querySelectorAll(".example-button").forEach((button, offset) => {
+    button.classList.toggle("active", exampleStart + offset === i);
+  });
   scene = E.TEMPLATES[i][1]();
   t = 0; sel = scene.layers.length - 1;
   setCanvasTool("move");
@@ -512,6 +537,7 @@ function tryRestore() {
     if (s) {
       scene = E.Scene.fromDict(JSON.parse(s));
       sel = scene.layers.length - 1;
+      activeTemplate = -1;
     }
   } catch (ex) { /* fall through to template */ }
 }
@@ -545,6 +571,9 @@ window.BadgeStudio = {
 };
 // ---------------------------------------------------------------- boot
 tryRestore();
+examples.querySelectorAll(".example-button").forEach((button, offset) => {
+  button.classList.toggle("active", exampleStart + offset === activeTemplate);
+});
 $("dur").value = scene.duration;
 fitCanvas();
 setCanvasTool("move");

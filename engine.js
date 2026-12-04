@@ -1198,6 +1198,36 @@ const TEMPLATES = [
     new TextLayer({ text: "COIN", x: 36, y: 17, color: [255, 220, 80], animation: "blink", speed: 1 }),
     new Sparkles({ count: 3, seed: 5, period: 2, color: [255, 200, 255] }),
     new MarqueeLights({})])],
+  ["Guestbook", () => new Scene("guestbook", 4, [
+    new Checkerboard({ color1: [248, 236, 195], color2: [232, 214, 166], size: 4 }),
+    new Panel({ x: 2, y: 3, w: 84, h: 25, fill: [255, 250, 224], border: [35, 44, 60] }),
+    new TextLayer({ text: "SIGN MY", x: 17, y: 6, scale: 2, color: [35, 44, 60] }),
+    new TextLayer({ text: "GUESTBOOK", x: 12, y: 19, color: [190, 45, 80] }),
+    new BevelBorder({ light: [255, 255, 245], dark: [100, 75, 50], thickness: 1 })])],
+  ["Now playing", () => new Scene("now-playing", 4, [
+    new Fill({ color: [10, 15, 23] }),
+    new Panel({ x: 2, y: 3, w: 84, h: 25, fill: [20, 32, 43], border: [68, 208, 178] }),
+    new TextLayer({ text: "NOW PLAYING", x: 6, y: 6, color: [115, 245, 204], animation: "pulse", speed: 1.5 }),
+    new TextLayer({ text: "SIDE A / TRACK 01", x: 6, y: 19, color: [238, 242, 226] }),
+    new MarqueeLights({ color: [245, 196, 74] })])],
+  ["Email me", () => new Scene("email-me", 4, [
+    new Fill({ color: [247, 241, 222] }),
+    new DiagonalStripes({ color1: [255, 255, 255], color2: [220, 230, 224], size: 5, speed: 0 }),
+    new Panel({ x: 3, y: 4, w: 82, h: 23, fill: [255, 255, 255], border: [24, 50, 55] }),
+    new TextLayer({ text: "EMAIL ME", x: 20, y: 7, scale: 2, color: [24, 50, 55] }),
+    new TextLayer({ text: "hello@my.site", x: 13, y: 21, color: [190, 54, 100] }),
+    new SolidBorder({ color: [24, 50, 55], thickness: 1 })])],
+  ["Webring member", () => new Scene("webring-member", 5, [
+    new Starfield({ count: 16, seed: 21, fill: [10, 18, 38] }),
+    new Panel({ x: 2, y: 4, w: 84, h: 23, fill: [16, 29, 55], border: [113, 207, 240] }),
+    new TextLayer({ text: "WEBRING", x: 18, y: 7, scale: 2, color: [255, 237, 130] }),
+    new TextLayer({ text: "MEMBER  //  1999", x: 12, y: 21, color: [170, 224, 245] }),
+    new BevelBorder({ light: [185, 231, 250], dark: [40, 78, 118], thickness: 1 })])],
+  ["Pixel garden", () => new Scene("pixel-garden", 6, [
+    new DitherGradient({ color1: [22, 68, 50], color2: [12, 35, 42], color3: [74, 115, 55], cycle_speed: 0.03 }),
+    new Starfield({ count: 9, seed: 33, color: [255, 226, 135] }),
+    new TextLayer({ text: "GROW SLOW", x: 7, y: 12, scale: 2, color: [255, 247, 208], animation: "wave", speed: 2, amount: 1 }),
+    new TwinkleBorder({ rainbow: false })])],
 ];
 
 // ---------------------------------------------------------------- GIF export

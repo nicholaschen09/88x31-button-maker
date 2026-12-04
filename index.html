@@ -6,6 +6,19 @@
 <meta name="theme-color" content="#101720">
 <title>88×31 Badge Maker</title>
 <meta name="description" content="Design animated 88×31 web badges with layers, pixel drawing, image import, and GIF, PNG, sprite sheet, and project exports.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="88×31 Badge Maker">
+<meta property="og:title" content="88×31 Badge Maker | Tiny badges. Big personality.">
+<meta property="og:description" content="Design animated 88×31 web badges, one tiny layer at a time.">
+<meta property="og:image" content="https://raw.githubusercontent.com/nicholaschen09/88x31-button-maker/main/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="88×31 Badge Maker social preview showing a pixel badge design and the editor's GIF, PNG, and sprite export options.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="88×31 Badge Maker | Tiny badges. Big personality.">
+<meta name="twitter:description" content="Design animated 88×31 web badges, one tiny layer at a time.">
+<meta name="twitter:image" content="https://raw.githubusercontent.com/nicholaschen09/88x31-button-maker/main/preview.png">
+<meta name="twitter:image:alt" content="88×31 Badge Maker social preview showing a pixel badge design and the editor's GIF, PNG, and sprite export options.">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -78,6 +91,11 @@
       </div>
 
       <div class="preview-card"><div class="preview-title"><span class="eyebrow">REAL SIZE</span><h3>How it looks on a page</h3></div><div class="real-preview"><canvas id="actual" width="88" height="31"></canvas></div><span class="real-size-label">1:1 · 88 × 31</span></div>
+
+      <section class="template-examples" aria-labelledby="template-examples-title">
+        <div class="examples-heading"><div><span class="eyebrow">STARTER IDEAS</span><h3 id="template-examples-title">Try an example</h3></div><span>Click to load</span></div>
+        <div id="template-examples" class="examples-grid"></div>
+      </section>
 
       <div class="timeline-card"><button id="play" class="play-button" type="button" aria-label="Play or pause the preview">⏸</button><div class="timeline-labels"><span>Animation timeline</span><span id="timelbl">0.00s</span></div><input id="timeline" type="range" min="0" max="1000" value="0" aria-label="Timeline position"></div>
       <div class="workspace-footer"><span>DRAW · ANIMATE · EXPORT</span><span>Everything stays in your browser.</span></div>

@@ -4,7 +4,7 @@ A browser-only editor for animated 88×31 web badges. The interface uses a simpl
 
 ## Features
 
-- 13 starting templates and the original background, text, border, and animation layers
+- 19 starting templates, including five clickable example previews, and the original background, text, border, and animation layers
 - Rectangle, circle, rhombus, and heart layers with editable position, size, fill, and border
 - Pulse, color fade, color swap, and blink effects for drawing and shape layers
 - Cursor drawing with brush sizes, eraser, frame controls, onion skin, and undo
