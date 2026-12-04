@@ -54,7 +54,8 @@
           <div class="section-title"><h2>Layer stack</h2><span>Top layers appear in front</span></div>
           <div class="add-row"><select id="addsel" aria-label="Layer type to add"></select><button id="addbtn" class="small-primary" type="button">Add</button></div>
           <ul id="layerlist" aria-label="Layers"></ul>
-          <div class="layer-actions"><button id="lup" type="button">Move up</button><button id="ldown" type="button">Move down</button><button id="ldel" class="danger" type="button">Delete selected</button></div>
+          <div class="layer-actions"><button id="lup" type="button">Move up</button><button id="ldown" type="button">Move down</button><button id="lduplicate" type="button">Duplicate</button><button id="ldel" class="danger" type="button">Delete selected</button></div>
+          <div class="history-actions"><button id="history-undo" type="button" title="Undo (Ctrl/Command+Z)" aria-label="Undo" disabled>↶ Undo</button><button id="history-redo" type="button" title="Redo (Ctrl/Command+Shift+Z)" aria-label="Redo" disabled>↷ Redo</button></div>
           <div class="section-title settings-heading"><h2>Animation</h2></div>
           <div class="field horizontal"><label for="dur">Loop length</label><div class="input-suffix"><input id="dur" type="number" min="0.2" max="60" step="0.5"><span>sec</span></div></div>
         </section>
@@ -70,6 +71,8 @@
           <div class="export-intro"><div class="export-icon">↗</div><h2>Take it to the web.</h2><p>Export your finished 88×31 badge or keep the editable project.</p></div>
           <div class="grp"><h3>Animated GIF</h3><div class="row"><label for="giffps">Frame rate</label><select id="giffps"><option>10</option><option selected>25</option><option>50</option></select></div><button id="expgif" class="wide-primary" type="button">Download GIF</button></div>
           <div class="grp"><h3>Still &amp; web formats</h3><div class="stack-buttons"><button id="exppng" type="button">Download PNG frame</button><button id="expsheet" type="button">Sprite sheet + CSS</button></div><p class="hint">The sprite sheet includes CSS animation using steps().</p></div>
+          <div class="grp"><h3>HTML embed</h3><p class="hint">Download the GIF, then place it beside your page.</p><textarea id="embed-code" readonly aria-label="HTML embed snippet"></textarea><button id="copy-embed" type="button">Copy HTML embed</button><p id="embed-status" class="hint" role="status" aria-live="polite"></p></div>
+          <div class="grp"><h3>Shareable project</h3><p class="hint">The link opens this editable badge in the maker.</p><textarea id="share-link" readonly aria-label="Shareable project link"></textarea><button id="copy-share" type="button">Copy project link</button><p id="share-status" class="hint" role="status" aria-live="polite"></p></div>
           <div class="grp"><h3>Editable project</h3><div class="stack-buttons"><button id="projsave" type="button">Save project JSON</button><button id="projload" type="button">Load project JSON</button></div><input id="projfile" type="file" accept=".json,application/json" hidden><p class="hint">Projects autosave in this browser and work with the original editor.</p><textarea id="projtext" placeholder="Or paste project JSON here" aria-label="Pasted project JSON"></textarea><button id="projpaste" type="button">Load pasted JSON</button></div>
         </section>
       </div>

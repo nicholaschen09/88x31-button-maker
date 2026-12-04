@@ -16,6 +16,13 @@ window.onerror = function (msg, src, line) {
 let scene = TEMPLATES[1][1]();
 let t = 0, playing = true, sel = scene.layers.length - 1;
 let codeDirty = false;
+let sceneHistory = [], sceneHistoryIndex = -1, historyTimer = null;
+let savedColors = [];
+try {
+  const storedColors = JSON.parse(localStorage.getItem("badge-color-palette") || "[]");
+  if (Array.isArray(storedColors)) savedColors = storedColors.filter(color => /^#[0-9a-f]{6}$/i.test(color));
+} catch (ex) { /* start with an empty palette */ }
+let paletteTarget = "";
 const pix = { frame: 0, brush: [255, 255, 255, 255], size: 1, eraser: false, onion: true, scrubbed: false, undo: [] };
 let lastTick = performance.now();
 
@@ -189,6 +196,9 @@ function deleteLayer(index) {
 $("ldel").onclick = () => deleteLayer(sel);
 $("lup").onclick = () => moveLayer(1);
 $("ldown").onclick = () => moveLayer(-1);
+$("lduplicate").onclick = () => duplicateLayer(sel);
+$("history-undo").onclick = undoScene;
+$("history-redo").onclick = redoScene;
 function moveLayer(d) {
   const j = sel + d;
   if (sel < 0 || j < 0 || j >= scene.layers.length) return;
@@ -197,13 +207,56 @@ function moveLayer(d) {
   sel = j;
   rebuildLayers(); autosave();
 }
+function duplicateLayer(index) {
+  if (index < 0 || index >= scene.layers.length) return;
+  const original = scene.layers[index];
+  const copy = E.Scene.fromDict({
+    name: scene.name, duration: scene.duration, layers: [original.toDict()]
+  }).layers[0];
+  copy.name = original.name + " copy";
+  scene.layers.splice(index + 1, 0, copy);
+  sel = index + 1;
+  rebuildLayers(); rebuildProps(); autosave();
+}
+function reorderLayer(sourceIndex, targetIndex, insertAfter) {
+  if (sourceIndex === targetIndex) return;
+  const dragged = scene.layers[sourceIndex];
+  const target = scene.layers[targetIndex];
+  if (!dragged || !target) return;
+  const selected = scene.layers[sel];
+  const visualOrder = scene.layers.slice().reverse();
+  visualOrder.splice(visualOrder.indexOf(dragged), 1);
+  const targetPosition = visualOrder.indexOf(target);
+  visualOrder.splice(targetPosition + (insertAfter ? 1 : 0), 0, dragged);
+  scene.layers = visualOrder.reverse();
+  sel = scene.layers.indexOf(selected);
+  rebuildLayers(); autosave();
+}
 function rebuildLayers() {
   if ($("project-name")) $("project-name").value = scene.name;
   const ul = $("layerlist");
   ul.innerHTML = "";
+  let dragIndex = -1;
   for (let i = scene.layers.length - 1; i >= 0; i--) {
     const layer = scene.layers[i];
     const li = document.createElement("li");
+    li.draggable = true;
+    li.ondragstart = (event) => {
+      dragIndex = i;
+      event.dataTransfer.effectAllowed = "move";
+      li.classList.add("dragging");
+    };
+    li.ondragover = (event) => { event.preventDefault(); li.classList.add("drag-over"); };
+    li.ondragleave = () => li.classList.remove("drag-over");
+    li.ondrop = (event) => {
+      event.preventDefault();
+      li.classList.remove("drag-over");
+      if (dragIndex >= 0) {
+        const bounds = li.getBoundingClientRect();
+        reorderLayer(dragIndex, i, event.clientY >= bounds.top + bounds.height / 2);
+      }
+    };
+    li.ondragend = () => { li.classList.remove("dragging", "drag-over"); };
     if (i === sel) li.classList.add("sel");
     li.onclick = () => { sel = i; setCanvasTool("move"); rebuildLayers(); rebuildProps(); };
     const cb = document.createElement("input");
@@ -240,6 +293,81 @@ const rgbToHex = (c) => "#" + c.slice(0, 3).map(v =>
   Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
 const hexToRGB = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16),
                          parseInt(h.slice(5, 7), 16)];
+function buildPaletteEditor(layer) {
+  const colorParams = layer.constructor.PARAMS.filter(param => param.kind === "color");
+  if (!colorParams.length) return null;
+  if (!colorParams.some(param => param.name === paletteTarget)) paletteTarget = colorParams[0].name;
+
+  const box = document.createElement("section");
+  box.className = "palette-manager";
+  const heading = document.createElement("h3");
+  heading.textContent = "Saved colors";
+  box.appendChild(heading);
+
+  const controls = document.createElement("div");
+  controls.className = "palette-controls";
+  if (colorParams.length > 1) {
+    const target = document.createElement("select");
+    target.setAttribute("aria-label", "Color property to apply swatches to");
+    for (const param of colorParams) {
+      const option = document.createElement("option");
+      option.value = param.name; option.textContent = param.label;
+      target.appendChild(option);
+    }
+    target.value = paletteTarget;
+    target.onchange = () => { paletteTarget = target.value; };
+    controls.appendChild(target);
+  }
+  const save = document.createElement("button");
+  save.type = "button";
+  save.textContent = "Save current color";
+  save.onclick = () => {
+    const color = rgbToHex(layer[paletteTarget]);
+    if (!savedColors.includes(color)) savedColors.push(color);
+    if (savedColors.length > 12) savedColors.shift();
+    try { localStorage.setItem("badge-color-palette", JSON.stringify(savedColors)); }
+    catch (ex) { /* palette remains available until this page closes */ }
+    rebuildProps();
+  };
+  controls.appendChild(save);
+  box.appendChild(controls);
+
+  const swatches = document.createElement("div");
+  swatches.className = "palette-swatches";
+  for (const color of savedColors) {
+    const item = document.createElement("div");
+    item.className = "palette-item";
+    const apply = document.createElement("button");
+    apply.type = "button";
+    apply.className = "palette-swatch";
+    apply.style.backgroundColor = color;
+    apply.setAttribute("aria-label", "Apply color " + color);
+    apply.title = "Apply " + color;
+    apply.onclick = () => {
+      layer[paletteTarget] = hexToRGB(color);
+      autosave(); rebuildProps();
+    };
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "palette-remove";
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", "Remove color " + color);
+    remove.onclick = () => {
+      savedColors = savedColors.filter(saved => saved !== color);
+      try { localStorage.setItem("badge-color-palette", JSON.stringify(savedColors)); }
+      catch (ex) { /* palette remains available until this page closes */ }
+      rebuildProps();
+    };
+    item.append(apply, remove);
+    swatches.appendChild(item);
+  }
+  if (savedColors.length) box.appendChild(swatches);
+  const hint = document.createElement("p");
+  hint.className = "hint";
+  hint.textContent = "Save a layer color, then reuse it on this or another layer.";
+  box.appendChild(hint);
+  return box;
+}
 function rebuildProps() {
   const box = $("props");
   box.innerHTML = "";
@@ -251,6 +379,8 @@ function rebuildProps() {
   nameIn.type = "text"; nameIn.value = layer.name;
   nameIn.oninput = () => { layer.name = nameIn.value; rebuildLayers(); autosave(); };
   nameRow.appendChild(nameIn); box.appendChild(nameRow);
+  const paletteEditor = buildPaletteEditor(layer);
+  if (paletteEditor) box.appendChild(paletteEditor);
   const animatable = layer.constructor.TYPE === "PixelArt" || layer.constructor.TYPE === "ShapeLayer";
   const colorMode = layer.animation === "Color fade" || layer.animation === "Color swap";
   for (const p of layer.constructor.PARAMS) {
@@ -528,6 +658,69 @@ $("projfile").onchange = (e) => {
   e.target.value = "";
 };
 $("projpaste").onclick = () => loadProjectJSON($("projtext").value);
+function escapeHTMLAttribute(value) {
+  return String(value).replace(/[&"<>]/g, character => ({
+    "&": "&amp;", '"': "&quot;", "<": "&lt;", ">": "&gt;"
+  })[character]);
+}
+function embedHTML() {
+  const filename = escapeHTMLAttribute(scene.name + ".gif");
+  const alt = escapeHTMLAttribute(scene.name + " 88x31 badge");
+  return '<img src="' + filename + '" width="' + W + '" height="' + H + '" alt="' + alt + '">';
+}
+function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    return navigator.clipboard.writeText(text).then(() => true).catch(() => copyTextFallback(text));
+  }
+  return Promise.resolve(copyTextFallback(text));
+}
+function copyTextFallback(text) {
+  const field = document.createElement("textarea");
+  field.value = text;
+  field.setAttribute("readonly", "");
+  field.style.position = "fixed";
+  field.style.left = "-9999px";
+  document.body.appendChild(field);
+  field.select();
+  let copied = false;
+  try { copied = document.execCommand("copy"); } catch (ex) { copied = false; }
+  field.remove();
+  return copied;
+}
+$("copy-embed").onclick = async () => {
+  const markup = embedHTML();
+  $("embed-code").value = markup;
+  const copied = await copyText(markup);
+  $("embed-status").textContent = copied ? "Embed HTML copied." : "Select and copy the snippet above.";
+};
+function makeShareURL() {
+  const bytes = strBytes(JSON.stringify(scene.toDict()));
+  const encoded = E.b64encode(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  if (encoded.length > 16000) throw new Error("This project is too large for a share link. Save the project JSON instead.");
+  return location.href.split("#")[0] + "#project=" + encoded;
+}
+$("copy-share").onclick = async () => {
+  try {
+    const url = makeShareURL();
+    $("share-link").value = url;
+    const copied = await copyText(url);
+    $("share-status").textContent = copied ? "Project link copied." : "Select and copy the link above.";
+  } catch (ex) {
+    $("share-status").textContent = ex.message;
+  }
+};
+function restoreSharedProject() {
+  const prefix = "#project=";
+  if (!location.hash.startsWith(prefix)) return;
+  try {
+    let encoded = location.hash.slice(prefix.length).replace(/-/g, "+").replace(/_/g, "/");
+    encoded += "=".repeat((4 - encoded.length % 4) % 4);
+    const json = new TextDecoder().decode(E.b64decode(encoded));
+    scene = parseProjectJSON(json);
+    sel = scene.layers.length - 1;
+    activeTemplate = -1;
+  } catch (ex) { console.error("Could not load shared project:", ex); }
+}
 $("codetext").addEventListener("input", () => {
   codeDirty = true;
   setCodeStatus("Code has unapplied edits.");
@@ -583,12 +776,70 @@ function loadProjectJSON(txt) {
 let autosaveTimer = null;
 function autosave() {
   syncCodeEditor(false);
+  queueHistorySnapshot();
   clearTimeout(autosaveTimer);
   autosaveTimer = setTimeout(() => {
     try { localStorage.setItem("badge-autosave", JSON.stringify(scene.toDict())); }
     catch (ex) { /* storage unavailable — fine */ }
   }, 800);
 }
+function sceneSnapshot() { return JSON.stringify(scene.toDict()); }
+function initializeHistory() {
+  sceneHistory = [sceneSnapshot()];
+  sceneHistoryIndex = 0;
+  updateHistoryButtons();
+}
+function queueHistorySnapshot() {
+  clearTimeout(historyTimer);
+  historyTimer = setTimeout(commitHistorySnapshot, 300);
+  updateHistoryButtons();
+}
+function commitHistorySnapshot() {
+  clearTimeout(historyTimer);
+  historyTimer = null;
+  const snapshot = sceneSnapshot();
+  if (snapshot !== sceneHistory[sceneHistoryIndex]) {
+    sceneHistory.splice(sceneHistoryIndex + 1);
+    sceneHistory.push(snapshot);
+    if (sceneHistory.length > 80) sceneHistory.shift();
+    sceneHistoryIndex = sceneHistory.length - 1;
+  }
+  updateHistoryButtons();
+}
+function updateHistoryButtons() {
+  if (sceneHistoryIndex < 0) return;
+  const pending = sceneSnapshot() !== sceneHistory[sceneHistoryIndex];
+  $("history-undo").disabled = sceneHistoryIndex <= 0 && !pending;
+  $("history-redo").disabled = pending || sceneHistoryIndex >= sceneHistory.length - 1;
+}
+function restoreHistory(index) {
+  if (index < 0 || index >= sceneHistory.length) return;
+  sceneHistoryIndex = index;
+  codeDirty = false;
+  replaceScene(E.Scene.fromDict(JSON.parse(sceneHistory[index])));
+  autosave();
+  updateHistoryButtons();
+}
+function undoScene() {
+  commitHistorySnapshot();
+  if (sceneHistoryIndex > 0) restoreHistory(sceneHistoryIndex - 1);
+}
+function redoScene() {
+  commitHistorySnapshot();
+  if (sceneHistoryIndex < sceneHistory.length - 1) restoreHistory(sceneHistoryIndex + 1);
+}
+document.addEventListener("keydown", (event) => {
+  if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+  if (event.target.closest("input, textarea, select, [contenteditable='true']")) return;
+  const key = event.key.toLowerCase();
+  if (key === "z") {
+    event.preventDefault();
+    if (event.shiftKey) redoScene(); else undoScene();
+  } else if (key === "y") {
+    event.preventDefault();
+    redoScene();
+  }
+});
 function tryRestore() {
   try {
     const s = localStorage.getItem("badge-autosave");
@@ -629,6 +880,8 @@ window.BadgeStudio = {
 };
 // ---------------------------------------------------------------- boot
 tryRestore();
+restoreSharedProject();
+initializeHistory();
 examples.querySelectorAll(".example-button").forEach((button, offset) => {
   button.classList.toggle("active", exampleStart + offset === activeTemplate);
 });
