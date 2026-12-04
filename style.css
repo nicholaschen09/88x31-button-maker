@@ -250,3 +250,7 @@ select{background-repeat:no-repeat;background-position:right 10px center;backgro
 @media(max-width:560px){.brand strong{font-size:23px}.project-bar{flex-wrap:wrap}.project-bar .project-name-wrap,.project-bar .top-actions{flex-basis:100%}}
 #layerlist .layer-delete{flex:none;border:1px solid #111;border-radius:0;background:#fff;color:#111;padding:4px 7px;font-size:12px;font-weight:500}
 #layerlist .layer-delete:hover{background:#ff5fa8}
+#layerlist .layer-select{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border:0;border-radius:0;background:transparent;padding:4px 0;font-size:13px;font-weight:500}
+#layerlist .layer-select:hover{background:transparent;text-decoration:underline;text-decoration-color:#e13480}
+#layerlist .layer-edit{flex:none;border:1px solid #111;border-radius:0;background:#fff;color:#111;padding:4px 7px;font-size:12px;font-weight:500}
+#layerlist .layer-edit:hover{background:#ff5fa8}

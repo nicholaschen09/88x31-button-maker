@@ -167,19 +167,32 @@ function rebuildLayers() {
     const layer = scene.layers[i];
     const li = document.createElement("li");
     if (i === sel) li.classList.add("sel");
+    li.onclick = () => { sel = i; rebuildLayers(); rebuildProps(); };
     const cb = document.createElement("input");
     cb.type = "checkbox"; cb.checked = layer.visible;
+    cb.setAttribute("aria-label", "Show " + layer.name);
+    cb.onclick = (event) => event.stopPropagation();
     cb.onchange = () => { layer.visible = cb.checked; autosave(); };
-    const span = document.createElement("span");
-    span.textContent = layer.name;
-    span.onclick = () => { sel = i; rebuildLayers(); rebuildProps(); showProps(); };
+    const choose = document.createElement("button");
+    choose.type = "button";
+    choose.className = "layer-select";
+    choose.textContent = layer.name;
+    choose.setAttribute("aria-label", "Select " + layer.name);
+    if (i === sel) choose.setAttribute("aria-current", "true");
+    choose.onclick = (event) => { event.stopPropagation(); sel = i; rebuildLayers(); rebuildProps(); };
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "layer-edit";
+    edit.textContent = "Edit";
+    edit.setAttribute("aria-label", "Edit " + layer.name);
+    edit.onclick = (event) => { event.stopPropagation(); sel = i; rebuildLayers(); rebuildProps(); showProps(); };
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "layer-delete";
     remove.textContent = "Delete";
     remove.setAttribute("aria-label", "Delete " + layer.name);
     remove.onclick = (event) => { event.stopPropagation(); deleteLayer(i); };
-    li.appendChild(cb); li.appendChild(span); li.appendChild(remove);
+    li.appendChild(cb); li.appendChild(choose); li.appendChild(edit); li.appendChild(remove);
     ul.appendChild(li);
   }
 }
