@@ -11,6 +11,25 @@ const {
   Scanlines, Glitch, MarqueeLights
 } = REGISTRY;
 
+function pixelLayer(name, paint) {
+  const layer = new REGISTRY.PixelArt({ name });
+  const data = layer.frames[0];
+  const set = (x, y, color) => {
+    if (x < 0 || x >= E.W || y < 0 || y >= E.H) return;
+    const offset = (y * E.W + x) * 4;
+    data[offset] = color[0];
+    data[offset + 1] = color[1];
+    data[offset + 2] = color[2];
+    data[offset + 3] = 255;
+  };
+  const rect = (x, y, width, height, color) => {
+    for (let py = y; py < y + height; py++)
+      for (let px = x; px < x + width; px++) set(px, py, color);
+  };
+  paint(set, rect);
+  return layer;
+}
+
 return [
   ["Blank", () => new Scene("blank", 4, [new Fill()])],
   ["I ♥ slot machine", () => new Scene("i-heart-slot", 4.6, [
@@ -100,6 +119,62 @@ return [
     new DitherGradient({ color1: [22, 68, 50], color2: [12, 35, 42], color3: [74, 115, 55], cycle_speed: 0.03 }),
     new Starfield({ count: 9, seed: 33, color: [255, 226, 135] }),
     new TextLayer({ text: "GROW SLOW", x: 7, y: 12, scale: 2, color: [255, 247, 208], animation: "wave", speed: 2, amount: 1 }),
-    new TwinkleBorder({ rainbow: false })])]
+    new TwinkleBorder({ rainbow: false })])],
+  ["Quiet Christmas night", () => {
+    const sceneArt = pixelLayer("Winter postcard", (set, rect) => {
+      const sky = [15, 29, 55], snow = [206, 226, 233], pine = [24, 83, 68];
+      for (let y = 0; y < 31; y++) for (let x = 0; x < 88; x++) set(x, y, sky);
+      [[5, 5], [12, 3], [34, 8], [43, 3], [82, 7], [77, 4]].forEach(([x, y]) => {
+        set(x, y, [242, 222, 162]);
+      });
+      for (let y = 0; y <= 8; y++) for (let x = 0; x <= 8; x++) {
+        if ((x - 70) * (x - 70) + (y - 6) * (y - 6) <= 20 &&
+            (x - 74) * (x - 74) + (y - 4) * (y - 4) > 17) set(x, y, [255, 232, 170]);
+      }
+      for (let y = 8; y <= 23; y++) {
+        const half = Math.min(7, Math.floor((y - 7) * 0.62));
+        for (let x = 19 - half; x <= 19 + half; x++) set(x, y, pine);
+        if (y % 4 === 0) {
+          set(19 - half, y, [118, 177, 157]);
+          set(19 + half, y, [118, 177, 157]);
+        }
+      }
+      rect(17, 23, 5, 5, [105, 66, 48]);
+      [[15, 13, [227, 73, 78]], [22, 16, [244, 203, 108]],
+        [16, 20, [227, 73, 78]], [23, 22, [108, 170, 197]]].forEach(([x, y, color]) => rect(x, y, 2, 2, color));
+      rect(53, 17, 27, 11, [151, 77, 64]);
+      rect(56, 20, 21, 8, [183, 99, 75]);
+      for (let y = 10; y <= 17; y++) {
+        const half = Math.floor((y - 10) * 1.7);
+        for (let x = 66 - half; x <= 66 + half; x++) set(x, y, [91, 48, 56]);
+      }
+      for (let x = 51; x <= 80; x++) set(x, 17, [220, 232, 231]);
+      rect(64, 22, 5, 6, [93, 54, 51]);
+      rect(73, 12, 4, 5, [105, 55, 53]);
+      rect(0, 27, 88, 4, snow);
+      rect(0, 26, 47, 1, [155, 194, 210]);
+      rect(48, 27, 40, 1, [155, 194, 210]);
+    });
+    const windowGlow = new REGISTRY.PixelArt({ name: "Candlelit windows", fps: 1.5 });
+    windowGlow.addFrame();
+    [[0, [255, 223, 134]], [1, [255, 177, 94]]].forEach(([frame, color]) => {
+      const data = windowGlow.frames[frame];
+      for (const [x, y] of [[57, 21], [72, 21]]) {
+        for (let py = y; py < y + 3; py++) for (let px = x; px < x + 3; px++) {
+          const offset = (py * E.W + px) * 4;
+          data[offset] = color[0]; data[offset + 1] = color[1];
+          data[offset + 2] = color[2]; data[offset + 3] = 255;
+        }
+      }
+    });
+    return new Scene("quiet-christmas-night", 4.5, [
+      sceneArt,
+      new FallingBits({ style: "snow", count: 7, speed: 1.8, sway: 1, wind: 0,
+        color: [241, 249, 255], color2: [168, 204, 218], seed: 42 }),
+      windowGlow,
+      new TextLayer({ name: "Noel sign", text: "NOEL", x: 30, y: 3, scale: 2, color: [255, 232, 170] }),
+      new SolidBorder({ color: [129, 177, 194] })
+    ]);
+  }]
 ];
 });

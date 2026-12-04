@@ -426,6 +426,36 @@ function rebuildProps() {
         const v = p.kind === "int" ? parseInt(w.value, 10) : parseFloat(w.value);
         if (!isNaN(v)) { layer[p.name] = v; autosave(); }
       };
+      const axis = p.name === "x" || p.name === "offset_x" ? "x"
+        : p.name === "y" || p.name === "offset_y" ? "y" : null;
+      if (axis) {
+        const control = document.createElement("div");
+        control.className = "nudge-control";
+        control.appendChild(w);
+        const directions = axis === "x"
+          ? [{ glyph: "←", name: "left", amount: -1 }, { glyph: "→", name: "right", amount: 1 }]
+          : [{ glyph: "↑", name: "up", amount: -1 }, { glyph: "↓", name: "down", amount: 1 }];
+        for (const direction of directions) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "position-nudge";
+          button.textContent = direction.glyph;
+          button.title = "Nudge " + p.label + " " + direction.name + " 1 pixel";
+          button.setAttribute("aria-label", button.title);
+          button.onclick = () => {
+            const value = Number(w.value) + direction.amount;
+            const min = p.extra ? p.extra[0] : -Infinity;
+            const max = p.extra ? p.extra[1] : Infinity;
+            layer[p.name] = Math.max(min, Math.min(max, value));
+            w.value = layer[p.name];
+            autosave();
+          };
+          control.appendChild(button);
+        }
+        r.appendChild(control);
+      } else {
+        r.appendChild(w);
+      }
     } else if (p.kind === "bool") {
       w = document.createElement("input");
       w.type = "checkbox"; w.checked = !!layer[p.name];
@@ -452,7 +482,8 @@ function rebuildProps() {
       w.type = "text"; w.value = layer[p.name];
       w.oninput = () => { layer[p.name] = w.value; autosave(); };
     }
-    r.appendChild(w); box.appendChild(r);
+    if (!r.contains(w)) r.appendChild(w);
+    box.appendChild(r);
   }
   const moveHint = document.createElement("p");
   moveHint.className = "hint";
