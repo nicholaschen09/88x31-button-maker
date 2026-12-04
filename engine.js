@@ -963,6 +963,16 @@ register(Glitch, "Glitch", "Glitch (post)", "extra", [
   P("slices", "int", 4, [1, 10, 1]), P("rgb_split", "bool", true, null, "RGB split"),
   P("seed", "int", 9, [0, 999, 1])]);
 
+function animationPosition(layer, t) {
+  return ((t * layer.animation_speed + layer.animation_phase) % 1 + 1) % 1;
+}
+function animationColor(layer, t, first, second) {
+  const p = animationPosition(layer, t);
+  const mix = layer.animation === "Color swap" ? (p < 0.5 ? 0 : 1)
+    : (1 - Math.cos(2 * Math.PI * p)) / 2;
+  return lerpRGB(first, second, mix);
+}
+
 class PixelArt extends Layer {
   constructor(kw) {
     super(kw);
@@ -991,7 +1001,42 @@ class PixelArt extends Layer {
   clearFrame(i) { this.frames[i] = new Uint8ClampedArray(W * H * 4); }
   draw(img, t) {
     const idx = Math.floor(t * this.fps) % this.frames.length;
-    img.compositeRGBA(this.frames[(idx + this.frames.length) % this.frames.length], 0, 0, W, H);
+    const src = this.frames[(idx + this.frames.length) % this.frames.length];
+    if (this.animation === "Blink" && animationPosition(this, t) >= 0.5) return;
+    if (this.animation === "Color fade" || this.animation === "Color swap") {
+      const color = animationColor(this, t, this.color_a, this.color_b);
+      const tinted = new Uint8ClampedArray(src.length);
+      for (let o = 0; o < src.length; o += 4) {
+        if (!src[o + 3]) continue;
+        tinted[o] = color[0]; tinted[o + 1] = color[1];
+        tinted[o + 2] = color[2]; tinted[o + 3] = src[o + 3];
+      }
+      img.compositeRGBA(tinted, 0, 0, W, H);
+      return;
+    }
+    if (this.animation === "Pulse") {
+      const scale = Math.max(0.1, 1 + this.pulse_amount * Math.sin(2 * Math.PI * animationPosition(this, t)));
+      let left = W, top = H, right = -1, bottom = -1;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        if (!src[(y * W + x) * 4 + 3]) continue;
+        left = Math.min(left, x); top = Math.min(top, y);
+        right = Math.max(right, x); bottom = Math.max(bottom, y);
+      }
+      if (right < left) return;
+      const cx = (left + right + 1) / 2, cy = (top + bottom + 1) / 2;
+      const scaled = new Uint8ClampedArray(src.length);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const sx = Math.floor((x + 0.5 - cx) / scale + cx);
+        const sy = Math.floor((y + 0.5 - cy) / scale + cy);
+        if (sx < left || sx > right || sy < top || sy > bottom) continue;
+        const from = (sy * W + sx) * 4, to = (y * W + x) * 4;
+        scaled[to] = src[from]; scaled[to + 1] = src[from + 1];
+        scaled[to + 2] = src[from + 2]; scaled[to + 3] = src[from + 3];
+      }
+      img.compositeRGBA(scaled, 0, 0, W, H);
+      return;
+    }
+    img.compositeRGBA(src, 0, 0, W, H);
   }
   toDict() {
     const d = super.toDict();
@@ -1000,12 +1045,24 @@ class PixelArt extends Layer {
   }
 }
 register(PixelArt, "PixelArt", "Pixel art (hand drawn)", "extra",
-  [P("fps", "float", 8, [0.5, 60, 0.5], "frame rate")]);
+  [P("fps", "float", 8, [0.5, 60, 0.5], "frame rate"),
+  P("animation", "choice", "None", ["None", "Pulse", "Color fade", "Color swap", "Blink"], "effect"),
+  P("animation_speed", "float", 1, [0.1, 10, 0.1], "cycles per second"),
+  P("animation_phase", "float", 0, [0, 1, 0.05], "phase offset"),
+  P("pulse_amount", "float", 0.25, [0.05, 0.8, 0.05], "pulse amount"),
+  P("color_a", "color", [255, 95, 168], null, "color A"),
+  P("color_b", "color", [75, 225, 255], null, "color B")]);
 
 class ShapeLayer extends Layer {
-  draw(img) {
-    const x = Math.round(this.x), y = Math.round(this.y);
-    const w = Math.max(1, Math.round(this.w)), h = Math.max(1, Math.round(this.h));
+  draw(img, t) {
+    if (this.animation === "Blink" && animationPosition(this, t) >= 0.5) return;
+    const baseW = Math.max(1, Math.round(this.w)), baseH = Math.max(1, Math.round(this.h));
+    const scale = this.animation === "Pulse"
+      ? Math.max(0.1, 1 + this.pulse_amount * Math.sin(2 * Math.PI * animationPosition(this, t))) : 1;
+    const w = Math.max(1, Math.round(baseW * scale)), h = Math.max(1, Math.round(baseH * scale));
+    const x = Math.round(this.x + (baseW - w) / 2), y = Math.round(this.y + (baseH - h) / 2);
+    const fill = this.animation === "Color fade" || this.animation === "Color swap"
+      ? animationColor(this, t, this.fill, this.alternate_fill) : this.fill;
     const inside = (px, py) => {
       if (px < x || px >= x + w || py < y || py >= y + h) return false;
       const u = (px - x + 0.5) / w, v = (py - y + 0.5) / h;
@@ -1032,7 +1089,7 @@ class ShapeLayer extends Layer {
             for (let dx = -border; dx <= border; dx++)
               if (!inside(px + dx, py + dy)) { edge = true; break; }
         }
-        img.set(px, py, edge ? this.border : this.fill);
+        img.set(px, py, edge ? this.border : fill);
       }
     }
   }
@@ -1044,7 +1101,12 @@ register(ShapeLayer, "ShapeLayer", "Shape", "shape", [
   P("fill", "color", [255, 95, 168], null, "fill color"),
   P("border", "color", [18, 18, 18], null, "border color"),
   P("show_border", "bool", false, null, "show border"),
-  P("border_width", "int", 1, [1, 4, 1], "border width")]);
+  P("border_width", "int", 1, [1, 4, 1], "border width"),
+  P("animation", "choice", "None", ["None", "Pulse", "Color fade", "Color swap", "Blink"], "effect"),
+  P("animation_speed", "float", 1, [0.1, 10, 0.1], "cycles per second"),
+  P("animation_phase", "float", 0, [0, 1, 0.05], "phase offset"),
+  P("pulse_amount", "float", 0.25, [0.05, 0.8, 0.05], "pulse amount"),
+  P("alternate_fill", "color", [75, 225, 255], null, "alternate fill")]);
 
 const CATEGORIES = [["background", "Backgrounds"], ["shape", "Shapes"], ["border", "Borders"],
                     ["text", "Text"], ["extra", "Extras"]];

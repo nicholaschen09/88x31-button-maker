@@ -259,3 +259,4 @@ select{background-repeat:no-repeat;background-position:right 10px center;backgro
 .shape-picker select{flex:1;min-width:0;font-size:13px}
 .draw-options{grid-column:span 2}
 @media(max-width:560px){.shape-picker,.draw-options{grid-column:1/-1}}
+.prop-heading{font-size:14px;font-weight:700;margin:22px 0 13px;padding-top:17px;border-top:1px solid #111}

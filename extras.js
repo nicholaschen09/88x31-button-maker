@@ -21,7 +21,7 @@
   function draw() {
     if (studio.scene.layers[studio.selection]?.constructor.TYPE !== "PixelArt") studio.addLayer("PixelArt");
     openEditor();
-    studio.setTip("Drag across the canvas to paint. Use Eraser to remove pixels.");
+    studio.setTip("Drag to paint. Open Edit layer to pulse, blink, or change its colors.");
     $("quick-draw").classList.add("active");
   }
   $("quick-draw").addEventListener("click", draw);
@@ -36,7 +36,7 @@
     layer.name = kind;
     studio.refresh();
     openEditor();
-    studio.setTip("Adjust the " + kind.toLowerCase() + " shape's size, position, fill, and border in Edit layer.");
+    studio.setTip("Edit the " + kind.toLowerCase() + " shape's colors, size, and animation in Edit layer.");
   }
   $("quick-shape").addEventListener("click", () => addShape("Rectangle"));
   $("shape-kind").addEventListener("change", (event) => {
