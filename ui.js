@@ -15,6 +15,7 @@ window.onerror = function (msg, src, line) {
 // ---------------------------------------------------------------- state
 let scene = TEMPLATES[1][1]();
 let t = 0, playing = true, sel = scene.layers.length - 1;
+let codeDirty = false;
 const pix = { frame: 0, brush: [255, 255, 255, 255], size: 1, eraser: false, onion: true, scrubbed: false, undo: [] };
 let lastTick = performance.now();
 
@@ -100,12 +101,12 @@ $("timeline").oninput = (e) => {
   pix.scrubbed = true;
   t = e.target.value / 1000 * scene.duration;
 };
-$("dur").onchange = (e) => { scene.duration = parseFloat(e.target.value) || 4; };
+$("dur").onchange = (e) => { scene.duration = parseFloat(e.target.value) || 4; autosave(); };
 
 // ---------------------------------------------------------------- tabs
-for (const name of ["layers", "props", "export"]) {
+for (const name of ["layers", "props", "code", "export"]) {
   $("tab-" + name).onclick = () => {
-    for (const n of ["layers", "props", "export"]) {
+    for (const n of ["layers", "props", "code", "export"]) {
       $("tab-" + n).classList.toggle("on", n === name);
       $("p-" + n).classList.toggle("on", n === name);
     }
@@ -527,17 +528,61 @@ $("projfile").onchange = (e) => {
   e.target.value = "";
 };
 $("projpaste").onclick = () => loadProjectJSON($("projtext").value);
+$("codetext").addEventListener("input", () => {
+  codeDirty = true;
+  setCodeStatus("Code has unapplied edits.");
+});
+$("codeapply").onclick = () => {
+  try {
+    replaceScene(parseProjectJSON($("codetext").value));
+    codeDirty = false;
+    autosave();
+    setCodeStatus("Code applied. Preview and visual editor are in sync.");
+  } catch (ex) {
+    setCodeStatus("Could not apply code: " + ex.message);
+  }
+};
+$("coderefresh").onclick = () => syncCodeEditor(true);
+function setCodeStatus(message) {
+  $("code-status").textContent = message;
+}
+function syncCodeEditor(force) {
+  if (codeDirty && !force) return;
+  $("codetext").value = JSON.stringify(scene.toDict(), null, 2);
+  codeDirty = false;
+  setCodeStatus("In sync with the visual editor.");
+}
+function parseProjectJSON(txt) {
+  const data = JSON.parse(txt);
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("Project must be a JSON object.");
+  }
+  if (data.layers !== undefined && !Array.isArray(data.layers)) {
+    throw new Error("Project layers must be an array.");
+  }
+  if (data.duration !== undefined && (!Number.isFinite(data.duration) || data.duration <= 0)) {
+    throw new Error("Loop duration must be a positive number.");
+  }
+  return E.Scene.fromDict(data);
+}
+function replaceScene(nextScene) {
+  scene = nextScene;
+  t = 0; sel = scene.layers.length - 1;
+  pix.frame = 0; pix.scrubbed = false; pix.undo.length = 0;
+  setCanvasTool("move");
+  $("dur").value = scene.duration;
+  rebuildLayers(); rebuildProps(); setPlaying(true);
+}
 function loadProjectJSON(txt) {
   try {
-    scene = E.Scene.fromDict(JSON.parse(txt));
-    t = 0; sel = scene.layers.length - 1;
-    setCanvasTool("move");
-    $("dur").value = scene.duration;
-    rebuildLayers(); rebuildProps(); setPlaying(true); autosave();
+    replaceScene(parseProjectJSON(txt));
+    codeDirty = false;
+    autosave();
   } catch (ex) { alert("Could not load project: " + ex.message); }
 }
 let autosaveTimer = null;
 function autosave() {
+  syncCodeEditor(false);
   clearTimeout(autosaveTimer);
   autosaveTimer = setTimeout(() => {
     try { localStorage.setItem("badge-autosave", JSON.stringify(scene.toDict())); }
@@ -588,6 +633,7 @@ examples.querySelectorAll(".example-button").forEach((button, offset) => {
   button.classList.toggle("active", exampleStart + offset === activeTemplate);
 });
 $("dur").value = scene.duration;
+syncCodeEditor(true);
 fitCanvas();
 setCanvasTool("move");
 rebuildLayers();

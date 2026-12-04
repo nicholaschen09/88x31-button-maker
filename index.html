@@ -29,9 +29,11 @@
       
       <div><strong>88×31 Badge Maker</strong></div>
     </div>
+    <div class="utility-links"><a href="https://github.com/nicholaschen09/88x31-button-maker" target="_blank" rel="noreferrer">GitHub</a></div>
   </header>
 
-  <div class="utility-links"><a href="#guide">How it works</a><a href="https://github.com/nicholaschen09/88x31-button-maker" target="_blank" rel="noreferrer">GitHub</a></div>
+  <section id="guide" class="guide"><h2>How it works</h2><p>Start from a template or a blank badge. Add layers for backgrounds, text, borders, and effects. Images become separate layers. Select any layer and drag it with Move, or adjust its X/Y offset in Edit layer. Choose Draw to paint on a drawing layer. Select a drawing or shape layer to animate it, then export a GIF, PNG, sprite sheet, or editable JSON project.</p></section>
+
   <div class="project-bar">    <label class="project-name-wrap"><span>PROJECT</span><input id="project-name" type="text" value="i-heart-slot" aria-label="Project name"></label>
     <div class="top-actions">
       <label class="template-control"><span>START FROM</span><select id="tpl" aria-label="Starting template"></select></label>
@@ -44,6 +46,7 @@
       <nav class="tabs" aria-label="Editor sections">
         <button id="tab-layers" class="on" type="button">Layers</button>
         <button id="tab-props" type="button">Edit layer</button>
+         <button id="tab-code" type="button">Code</button>
         <button id="tab-export" type="button">Export</button>
       </nav>
       <div class="sidebar-scroll">
@@ -56,6 +59,13 @@
           <div class="field horizontal"><label for="dur">Loop length</label><div class="input-suffix"><input id="dur" type="number" min="0.2" max="60" step="0.5"><span>sec</span></div></div>
         </section>
         <section id="p-props" class="panel" aria-label="Layer settings"><div id="props"></div><div id="pixtools"></div></section>
+         <section id="p-code" class="panel" aria-label="Project code">
+           <div class="section-title"><h2>Project JSON</h2><span>Scene and layer data</span></div>
+           <p class="hint code-hint">Edit the project structure, then apply it to update the preview. This is the badge data, not the editor's JavaScript source.</p>
+           <textarea id="codetext" spellcheck="false" aria-label="Editable project JSON" aria-describedby="code-status"></textarea>
+           <div class="code-actions"><button id="codeapply" class="small-primary" type="button">Apply code</button><button id="coderefresh" type="button">Refresh from design</button></div>
+           <p id="code-status" class="hint" role="status" aria-live="polite">In sync with the visual editor.</p>
+         </section>
         <section id="p-export" class="panel" aria-label="Export options">
           <div class="export-intro"><div class="export-icon">↗</div><h2>Take it to the web.</h2><p>Export your finished 88×31 badge or keep the editable project.</p></div>
           <div class="grp"><h3>Animated GIF</h3><div class="row"><label for="giffps">Frame rate</label><select id="giffps"><option>10</option><option selected>25</option><option>50</option></select></div><button id="expgif" class="wide-primary" type="button">Download GIF</button></div>
@@ -101,7 +111,6 @@
       <div class="workspace-footer"><span>DRAW · ANIMATE · EXPORT</span><span>Everything stays in your browser.</span></div>
     </main>
   </div>
-  <section id="guide" class="guide"><h2>How it works</h2><p>Start from a template or a blank badge. Add layers for backgrounds, text, borders, and effects. Images become separate layers. Select any layer and drag it with Move, or adjust its X/Y offset in Edit layer. Choose Draw to paint on a drawing layer. Select a drawing or shape layer to animate it, then export a GIF, PNG, sprite sheet, or editable JSON project.</p></section>
 </div>
 <script src="./shape-geometry.js"></script>
 <script src="./engine.js"></script>
