@@ -231,6 +231,7 @@ input[type=color]{border-radius:0;background:#fff;border-color:#111}
 .export-intro p{color:#444}
 .stack-buttons button{background:#fff}
 #stage.dragging{outline:2px dashed #e13480;background-color:#ffe2ef}
+#stage:focus-visible{outline:2px solid #ef4695;outline-offset:-12px}
 .guide{width:min(100%,760px);margin:24px auto 0;border-top:1px solid #111;padding-top:17px}
 .guide h2{font-size:17px;font-weight:500;margin:0 0 8px}
 .guide p{font-size:14px;color:#333;line-height:1.6;margin:0}

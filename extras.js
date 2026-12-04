@@ -106,9 +106,15 @@
     const file = [...event.dataTransfer.files].find((item) => item.type.startsWith("image/"));
     if (file) await importImage(file);
   });
+  function getClipboardImage(clipboardData) {
+    const item = [...(clipboardData?.items || [])]
+      .find((entry) => entry.kind === "file" && entry.type.startsWith("image/"));
+    if (item) return item.getAsFile();
+    return [...(clipboardData?.files || [])].find((file) => file.type.startsWith("image/"));
+  }
   document.addEventListener("paste", async (event) => {
     if (event.target.matches("input,textarea,[contenteditable]")) return;
-    const file = [...(event.clipboardData?.files || [])].find((item) => item.type.startsWith("image/"));
+    const file = getClipboardImage(event.clipboardData);
     if (file) { event.preventDefault(); await importImage(file); }
   });
 
