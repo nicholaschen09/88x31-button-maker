@@ -51,7 +51,7 @@ function tick(now) {
   lastTick = now;
   const ed = editingLayer();
   if (ed && !playing && !pix.scrubbed) t = ((pix.frame + 0.001) / Math.max(ed.fps, 0.001)) % scene.duration;
-  else if (playing) t = (t + dt) % scene.duration;
+  else if (playing) t += dt;
   draw();
   requestAnimationFrame(tick);
 }
@@ -86,8 +86,9 @@ function draw() {
   actx.imageSmoothingEnabled = false;
   actx.clearRect(0, 0, W, H);
   actx.drawImage(off, 0, 0);
-  $("timeline").value = Math.floor(t / scene.duration * 1000);
-  $("timelbl").textContent = t.toFixed(2) + "s";
+  const loopTime = ((t % scene.duration) + scene.duration) % scene.duration;
+  $("timeline").value = Math.floor(loopTime / scene.duration * 1000);
+  $("timelbl").textContent = loopTime.toFixed(2) + "s";
 }
 function fitCanvas() {
   const w = $("stage").clientWidth - 2;

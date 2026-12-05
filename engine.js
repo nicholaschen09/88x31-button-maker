@@ -213,16 +213,18 @@ class Scene {
     this.layers = layers || [];
   }
   render(t) {
+    const elapsedTime = t;
     t = this.duration > 0 ? ((t % this.duration) + this.duration) % this.duration : 0;
     const img = new Frame([0, 0, 0]);
     for (const l of this.layers) {
       if (!l.visible) continue;
+      const layerTime = l.constructor.TYPE === "DvdBounce" ? elapsedTime : t;
       const dx = Math.round(l.offset_x || 0), dy = Math.round(l.offset_y || 0);
       const scale = Math.max(0.1, Number.isFinite(l.scale) ? l.scale : 1);
-      if (!dx && !dy && scale === 1) { l.draw(img, t, this); continue; }
+      if (!dx && !dy && scale === 1) { l.draw(img, layerTime, this); continue; }
       const before = img.clone(), after = img.clone(), mask = new Frame();
-      l.draw(after, t, this);
-      l.draw(mask, t, this);
+      l.draw(after, layerTime, this);
+      l.draw(mask, layerTime, this);
       const shifted = new Uint8ClampedArray(W * H * 4);
       const centerX = (W - 1) / 2, centerY = (H - 1) / 2;
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
