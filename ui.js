@@ -505,11 +505,40 @@ function rebuildProps() {
       w.value = layer[p.name];
       w.oninput = () => {
         const v = p.kind === "int" ? parseInt(w.value, 10) : parseFloat(w.value);
-        if (!isNaN(v)) { layer[p.name] = v; persist(); }
+        if (!isNaN(v)) {
+          layer[p.name] = v;
+          if (p.name === "scale" && scaleSlider) {
+            const min = p.extra ? p.extra[0] : 0.1;
+            const max = p.extra ? p.extra[1] : 4;
+            scaleSlider.value = Math.max(min, Math.min(max, v));
+          }
+          persist();
+        }
       };
+      let scaleSlider = null;
+      if (p.name === "scale") {
+        scaleSlider = document.createElement("input");
+        scaleSlider.type = "range";
+        scaleSlider.min = p.extra ? p.extra[0] : 0.1;
+        scaleSlider.max = p.extra ? p.extra[1] : 4;
+        scaleSlider.step = p.extra ? p.extra[2] : 0.1;
+        scaleSlider.value = layer[p.name];
+        scaleSlider.setAttribute("aria-label", p.label + " slider");
+        scaleSlider.oninput = () => {
+          const value = p.kind === "int"
+            ? parseInt(scaleSlider.value, 10) : parseFloat(scaleSlider.value);
+          layer[p.name] = value;
+          w.value = value;
+          persist();
+        };
+        const control = document.createElement("div");
+        control.className = "scale-control";
+        control.append(w, scaleSlider);
+        r.appendChild(control);
+      }
       const axis = p.name === "x" || p.name === "offset_x" ? "x"
         : p.name === "y" || p.name === "offset_y" ? "y" : null;
-      if (axis) {
+      if (p.name !== "scale" && axis) {
         const control = document.createElement("div");
         control.className = "nudge-control";
         control.appendChild(w);
@@ -534,7 +563,7 @@ function rebuildProps() {
           control.appendChild(button);
         }
         r.appendChild(control);
-      } else {
+      } else if (p.name !== "scale") {
         r.appendChild(w);
       }
     } else if (p.kind === "bool") {

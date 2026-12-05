@@ -110,6 +110,8 @@ input[type=checkbox]{accent-color:var(--mint)}
 #p-props .row>input:not([type=checkbox]),#p-props .row>select,.grp .row>select{flex:1;min-width:0;width:100%;font-size:14px}
 .nudge-control{display:flex;flex:1;min-width:0;gap:4px}
 .nudge-control input{flex:1;width:0;min-width:0;font-size:14px}
+.scale-control{display:flex;flex:1;flex-direction:column;min-width:0;gap:4px}
+.scale-control input[type=number],.scale-control input[type=range]{width:100%;margin:0}
 .position-nudge{flex:none;width:33px;padding:5px 0;font-size:17px;line-height:1}
 #p-props .row>input[type=checkbox]{width:20px;height:20px}
 #p-props .row:first-child{margin-bottom:22px;padding-bottom:17px;border-bottom:1px solid var(--line)}
