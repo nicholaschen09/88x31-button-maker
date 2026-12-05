@@ -313,8 +313,8 @@ select{background-repeat:no-repeat;background-position:right 10px center;backgro
 #layerlist .layer-delete:hover{background:#ff5fa8}
 #layerlist .layer-select{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border:0;border-radius:0;background:transparent;padding:4px 0;font-size:13px;font-weight:500}
 #layerlist .layer-select:hover{background:transparent;text-decoration:underline;text-decoration-color:#e13480}
-#layerlist .layer-edit{flex:none;border:1px solid #111;border-radius:0;background:#fff;color:#111;padding:4px 7px;font-size:12px;font-weight:500}
-#layerlist .layer-edit:hover{background:#ff5fa8}
+#layerlist .layer-edit,#layerlist .layer-duplicate{flex:none;border:1px solid #111;border-radius:0;background:#fff;color:#111;padding:4px 7px;font-size:12px;font-weight:500}
+#layerlist .layer-edit:hover,#layerlist .layer-duplicate:hover{background:#ff5fa8}
 .shape-picker{grid-column:span 2;display:flex;align-items:center;gap:9px;border:1px solid #111;background:#fff;padding:9px}
 .shape-picker label{flex:none;color:#111;font-size:11px;font-weight:700;letter-spacing:.5px}
 .shape-picker select{flex:1;min-width:0;font-size:13px}

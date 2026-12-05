@@ -218,15 +218,18 @@ class Scene {
     for (const l of this.layers) {
       if (!l.visible) continue;
       const dx = Math.round(l.offset_x || 0), dy = Math.round(l.offset_y || 0);
-      if (!dx && !dy) { l.draw(img, t, this); continue; }
+      const scale = Math.max(0.1, Number.isFinite(l.scale) ? l.scale : 1);
+      if (!dx && !dy && scale === 1) { l.draw(img, t, this); continue; }
       const before = img.clone(), after = img.clone(), mask = new Frame();
       l.draw(after, t, this);
       l.draw(mask, t, this);
       const shifted = new Uint8ClampedArray(W * H * 4);
+      const centerX = (W - 1) / 2, centerY = (H - 1) / 2;
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-        const from = (y * W + x) * 4, tx = x + dx, ty = y + dy;
-        if (tx < 0 || tx >= W || ty < 0 || ty >= H) continue;
-        const to = (ty * W + tx) * 4;
+        const sx = Math.round((x - dx - centerX) / scale + centerX);
+        const sy = Math.round((y - dy - centerY) / scale + centerY);
+        if (sx < 0 || sx >= W || sy < 0 || sy >= H) continue;
+        const from = (sy * W + sx) * 4, to = (y * W + x) * 4;
         if (mask.d[from + 3]) {
           shifted[to] = mask.d[from]; shifted[to + 1] = mask.d[from + 1];
           shifted[to + 2] = mask.d[from + 2]; shifted[to + 3] = mask.d[from + 3];
@@ -252,6 +255,7 @@ const REGISTRY = {};
 function register(cls, type, label, category, params) {
   cls.TYPE = type; cls.LABEL = label; cls.CATEGORY = category;
   cls.PARAMS = params.concat([
+    P("scale", "float", 1, [0.1, 4, 0.1], "scale"),
     P("offset_x", "int", 0, [-W, W, 1], "move X"),
     P("offset_y", "int", 0, [-H, H, 1], "move Y")]);
   REGISTRY[type] = cls;

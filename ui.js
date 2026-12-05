@@ -277,13 +277,19 @@ function rebuildLayers() {
     edit.textContent = "Edit";
     edit.setAttribute("aria-label", "Edit " + layer.name);
     edit.onclick = (event) => { event.stopPropagation(); sel = i; setCanvasTool("move"); rebuildLayers(); rebuildProps(); showProps(); };
+    const duplicate = document.createElement("button");
+    duplicate.type = "button";
+    duplicate.className = "layer-duplicate";
+    duplicate.textContent = "Duplicate";
+    duplicate.setAttribute("aria-label", "Duplicate " + layer.name);
+    duplicate.onclick = (event) => { event.stopPropagation(); duplicateLayer(i); };
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "layer-delete";
     remove.textContent = "Delete";
     remove.setAttribute("aria-label", "Delete " + layer.name);
     remove.onclick = (event) => { event.stopPropagation(); deleteLayer(i); };
-    li.appendChild(cb); li.appendChild(choose); li.appendChild(edit); li.appendChild(remove);
+    li.appendChild(cb); li.appendChild(choose); li.appendChild(edit); li.appendChild(duplicate); li.appendChild(remove);
     ul.appendChild(li);
   }
 }
@@ -384,6 +390,12 @@ function rebuildProps() {
   const animatable = layer.constructor.TYPE === "PixelArt" || layer.constructor.TYPE === "ShapeLayer";
   const colorMode = layer.animation === "Color fade" || layer.animation === "Color swap";
   for (const p of layer.constructor.PARAMS) {
+    if (p.name === "scale") {
+      const heading = document.createElement("h3");
+      heading.className = "prop-heading";
+      heading.textContent = "Transform";
+      box.appendChild(heading);
+    }
     if (layer.constructor.TYPE === "ShapeLayer" && p.name === "x") {
       const heading = document.createElement("h3");
       heading.className = "prop-heading";
