@@ -40,6 +40,7 @@ const off = document.createElement("canvas");
 off.width = W; off.height = H;
 const octx = off.getContext("2d");
 const imgData = octx.createImageData(W, H);
+let selectionBounds = null;
 
 function editingLayer() {
   const l = scene.layers[sel];
@@ -70,6 +71,7 @@ function draw() {
   vctx.imageSmoothingEnabled = false;
   vctx.clearRect(0, 0, view.width, view.height);
   vctx.drawImage(off, 0, 0, view.width, view.height);
+  drawSelectionOverlay();
   const ed = editingLayer();
   if (ed && !playing && canvasTool === "draw") {
     const z = view.width / W;
@@ -97,6 +99,53 @@ function draw() {
   const loopTime = ((t % scene.duration) + scene.duration) % scene.duration;
   $("timeline").value = Math.floor(loopTime / scene.duration * 1000);
   $("timelbl").textContent = loopTime.toFixed(2) + "s";
+}
+function getLayerBounds(layer) {
+  if (!layer || layer.visible === false ||
+      !layer.constructor.PARAMS.some(param => param.name === "scale")) return null;
+  const isolated = new E.Frame();
+  const layerTime = layer.constructor.TYPE === "DvdBounce" ? t : t % scene.duration;
+  layer.draw(isolated, layerTime, scene);
+  let minX = W, minY = H, maxX = -1, maxY = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (!isolated.d[(y * W + x) * 4 + 3]) continue;
+    minX = Math.min(minX, x); minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+  }
+  if (maxX < minX || maxY < minY) return null;
+  const scale = Math.max(0.1, Number.isFinite(layer.scale) ? layer.scale : 1);
+  const offsetX = Math.round(layer.offset_x || 0);
+  const offsetY = Math.round(layer.offset_y || 0);
+  const centerX = (W - 1) / 2, centerY = (H - 1) / 2;
+  return {
+    left: centerX + (minX - 0.5 - centerX) * scale + offsetX + 0.5,
+    top: centerY + (minY - 0.5 - centerY) * scale + offsetY + 0.5,
+    right: centerX + (maxX + 0.5 - centerX) * scale + offsetX + 0.5,
+    bottom: centerY + (maxY + 0.5 - centerY) * scale + offsetY + 0.5
+  };
+}
+function drawSelectionOverlay() {
+  selectionBounds = null;
+  if (canvasTool !== "move") return;
+  const layer = pendingPlacement || scene.layers[sel];
+  if (!layer) return;
+  selectionBounds = getLayerBounds(layer);
+  if (!selectionBounds) return;
+  const z = view.width / W;
+  const bounds = selectionBounds;
+  vctx.save();
+  vctx.strokeStyle = "#ef4695";
+  vctx.lineWidth = 2;
+  vctx.setLineDash([6, 4]);
+  vctx.strokeRect(bounds.left * z, bounds.top * z,
+    (bounds.right - bounds.left) * z, (bounds.bottom - bounds.top) * z);
+  vctx.setLineDash([]);
+  vctx.fillStyle = "#fff";
+  vctx.strokeStyle = "#ef4695";
+  vctx.lineWidth = 2;
+  vctx.fillRect(bounds.right * z - 5, bounds.bottom * z - 5, 10, 10);
+  vctx.strokeRect(bounds.right * z - 5, bounds.bottom * z - 5, 10, 10);
+  vctx.restore();
 }
 function fitCanvas() {
   const w = $("stage").clientWidth - 2;
@@ -193,13 +242,15 @@ function beginPlacement(type, configure) {
   const LayerType = E.REGISTRY[type];
   if (!LayerType) throw new Error("Unknown layer type: " + type);
   const layer = new LayerType({});
+  const scaleParam = LayerType.PARAMS.find(param => param.name === "scale");
+  if (scaleParam && scaleParam.kind === "float") layer.scale = 0.5;
   if (configure) configure(layer);
   pendingPlacement = layer;
   setCanvasTool("move");
   rebuildProps();
   showProps();
   $("canvas-tip").textContent = "Preview the " + layer.name.toLowerCase() +
-    " layer. Drag to position it, then use Edit layer to adjust its settings.";
+    " layer. Drag to position it or resize with its lower-right handle. Adjust its settings in Edit layer.";
   return layer;
 }
 $("addbtn").onclick = () => {
@@ -427,7 +478,7 @@ function rebuildProps() {
       pendingPlacement = null;
       setCanvasTool("move");
       rebuildLayers(); rebuildProps(); autosave();
-      $("canvas-tip").textContent = "Layer added. Drag to move it, or adjust its settings in Edit layer.";
+      $("canvas-tip").textContent = "Layer added. Drag to move it or resize with its lower-right handle.";
     };
     const cancel = document.createElement("button");
     cancel.type = "button";
@@ -691,7 +742,55 @@ function paintAt(clientX, clientY) {
   } else stamp(x, y);
   lastPaint = { x, y };
 }
-let stroking = false, moving = null;
+let stroking = false, moving = null, resizing = null;
+function canvasPoint(event) {
+  const bounds = view.getBoundingClientRect();
+  return {
+    x: (event.clientX - bounds.left) / bounds.width * W,
+    y: (event.clientY - bounds.top) / bounds.height * H
+  };
+}
+function isResizeHandle(point) {
+  if (!selectionBounds) return false;
+  const z = view.width / W;
+  const tolerance = 9 / z;
+  return Math.abs(point.x - selectionBounds.right) <= tolerance &&
+    Math.abs(point.y - selectionBounds.bottom) <= tolerance;
+}
+function updateScaleControls(layer) {
+  const scaleInput = document.querySelector('#props [data-prop="scale"]');
+  const scaleSlider = document.querySelector('#props input[type="range"][aria-label="scale slider"]');
+  if (scaleInput) scaleInput.value = layer.scale;
+  if (scaleSlider) scaleSlider.value = layer.scale;
+  const offsetXInput = document.querySelector('#props [data-prop="offset_x"]');
+  const offsetYInput = document.querySelector('#props [data-prop="offset_y"]');
+  if (offsetXInput) offsetXInput.value = layer.offset_x;
+  if (offsetYInput) offsetYInput.value = layer.offset_y;
+}
+function resizeAt(clientX, clientY) {
+  if (!resizing) return;
+  const point = canvasPoint({ clientX, clientY });
+  const distance = Math.hypot(point.x - resizing.anchorX, point.y - resizing.anchorY);
+  const scaleParam = resizing.layer.constructor.PARAMS.find(param => param.name === "scale");
+  const minScale = scaleParam && scaleParam.extra ? scaleParam.extra[0] : 0.1;
+  const maxScale = scaleParam && scaleParam.extra ? scaleParam.extra[1] : 4;
+  const step = scaleParam && scaleParam.extra ? scaleParam.extra[2] : 0.1;
+  const rawScale = resizing.scale * distance / resizing.startDistance;
+  const precision = String(step).split(".")[1]?.length || 0;
+  const nextScale = Number(Math.max(minScale, Math.min(maxScale,
+    Math.round(rawScale / step) * step)).toFixed(precision));
+  const centerX = (W - 1) / 2, centerY = (H - 1) / 2;
+  resizing.layer.scale = nextScale;
+  resizing.layer.offset_x = Math.max(-W, Math.min(W, Math.round(
+    resizing.anchorX - 0.5 - centerX -
+    (resizing.anchorX - 0.5 - centerX - resizing.offsetX) * nextScale / resizing.scale
+  )));
+  resizing.layer.offset_y = Math.max(-H, Math.min(H, Math.round(
+    resizing.anchorY - 0.5 - centerY -
+    (resizing.anchorY - 0.5 - centerY - resizing.offsetY) * nextScale / resizing.scale
+  )));
+  updateScaleControls(resizing.layer);
+}
 function moveAt(clientX, clientY) {
   if (!moving) return;
   const r = view.getBoundingClientRect();
@@ -722,6 +821,21 @@ view.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     setPlaying(false);
     view.setPointerCapture(e.pointerId);
+    const point = canvasPoint(e);
+    if (isResizeHandle(point)) {
+      const bounds = selectionBounds;
+      const pointerX = point.x, pointerY = point.y;
+      const startDistance = Math.hypot(pointerX - bounds.left, pointerY - bounds.top);
+      if (startDistance > 0) {
+        resizing = {
+          layer, startDistance, scale: layer.scale,
+          offsetX: layer.offset_x || 0, offsetY: layer.offset_y || 0,
+          anchorX: bounds.left, anchorY: bounds.top
+        };
+        view.style.cursor = "nwse-resize";
+        return;
+      }
+    }
     const hasXY = layer.constructor.PARAMS.some(param => param.name === "x") &&
       layer.constructor.PARAMS.some(param => param.name === "y");
     const positionProps = hasXY ? ["x", "y"] : ["offset_x", "offset_y"];
@@ -748,12 +862,16 @@ view.addEventListener("pointerdown", (e) => {
   paintAt(e.clientX, e.clientY);
 });
 view.addEventListener("pointermove", (e) => {
+  if (resizing) { e.preventDefault(); resizeAt(e.clientX, e.clientY); return; }
   if (moving) { e.preventDefault(); moveAt(e.clientX, e.clientY); return; }
   if (stroking) { e.preventDefault(); paintAt(e.clientX, e.clientY); }
+  else if (canvasTool === "move") {
+    view.style.cursor = isResizeHandle(canvasPoint(e)) ? "nwse-resize" : "grab";
+  }
 });
 function endPointer() {
-  if ((moving || stroking) && !pendingPlacement) autosave();
-  moving = null; stroking = false; lastPaint = null;
+  if ((moving || resizing || stroking) && !pendingPlacement) autosave();
+  moving = null; resizing = null; stroking = false; lastPaint = null;
   view.style.cursor = canvasTool === "move" ? "grab" : "crosshair";
 }
 view.addEventListener("pointerup", endPointer);

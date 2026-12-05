@@ -26,7 +26,7 @@
   }
   $("quick-move").addEventListener("click", () => {
     studio.setTool("move");
-    studio.setTip("Drag the selected layer to move it. Fine-tune X/Y in Edit layer.");
+    studio.setTip("Drag to move the selected layer, or resize it with the lower-right handle.");
   });
   $("quick-draw").addEventListener("click", draw);
   $("quick-text").addEventListener("click", () => {
