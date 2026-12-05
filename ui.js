@@ -145,6 +145,12 @@ function drawSelectionOverlay() {
   vctx.lineWidth = 2;
   vctx.fillRect(bounds.right * z - 5, bounds.bottom * z - 5, 10, 10);
   vctx.strokeRect(bounds.right * z - 5, bounds.bottom * z - 5, 10, 10);
+  if (layer.constructor.TYPE === "ShapeLayer") {
+    vctx.fillRect(bounds.right * z - 5, (bounds.top + bounds.bottom) * z / 2 - 5, 10, 10);
+    vctx.strokeRect(bounds.right * z - 5, (bounds.top + bounds.bottom) * z / 2 - 5, 10, 10);
+    vctx.fillRect((bounds.left + bounds.right) * z / 2 - 5, bounds.bottom * z - 5, 10, 10);
+    vctx.strokeRect((bounds.left + bounds.right) * z / 2 - 5, bounds.bottom * z - 5, 10, 10);
+  }
   vctx.restore();
 }
 function fitCanvas() {
@@ -754,8 +760,17 @@ function isResizeHandle(point) {
   if (!selectionBounds) return false;
   const z = view.width / W;
   const tolerance = 9 / z;
-  return Math.abs(point.x - selectionBounds.right) <= tolerance &&
-    Math.abs(point.y - selectionBounds.bottom) <= tolerance;
+  const bounds = selectionBounds;
+  if (Math.abs(point.x - bounds.right) <= tolerance &&
+      Math.abs(point.y - bounds.bottom) <= tolerance) return "scale";
+  const layer = pendingPlacement || scene.layers[sel];
+  if (layer && layer.constructor.TYPE === "ShapeLayer") {
+    if (Math.abs(point.x - bounds.right) <= tolerance &&
+        Math.abs(point.y - (bounds.top + bounds.bottom) / 2) <= tolerance) return "width";
+    if (Math.abs(point.x - (bounds.left + bounds.right) / 2) <= tolerance &&
+        Math.abs(point.y - bounds.bottom) <= tolerance) return "height";
+  }
+  return null;
 }
 function updateScaleControls(layer) {
   const scaleInput = document.querySelector('#props [data-prop="scale"]');
@@ -770,6 +785,22 @@ function updateScaleControls(layer) {
 function resizeAt(clientX, clientY) {
   if (!resizing) return;
   const point = canvasPoint({ clientX, clientY });
+  if (resizing.mode === "width" || resizing.mode === "height") {
+    const horizontal = resizing.mode === "width";
+    const property = horizontal ? "w" : "h";
+    const minimum = horizontal ? resizing.bounds.left : resizing.bounds.top;
+    const maximum = horizontal ? resizing.bounds.right : resizing.bounds.bottom;
+    const pointer = horizontal ? point.x : point.y;
+    const extent = Math.max(1, maximum - minimum);
+    const nextSize = Math.round(resizing.size * Math.max(0, pointer - minimum) / extent);
+    const sizeParam = resizing.layer.constructor.PARAMS.find(param => param.name === property);
+    const minSize = sizeParam && sizeParam.extra ? sizeParam.extra[0] : 1;
+    const maxSize = sizeParam && sizeParam.extra ? sizeParam.extra[1] : (horizontal ? W : H);
+    resizing.layer[property] = Math.max(minSize, Math.min(maxSize, nextSize));
+    const sizeInput = document.querySelector(`#props [data-prop="${property}"]`);
+    if (sizeInput) sizeInput.value = resizing.layer[property];
+    return;
+  }
   const distance = Math.hypot(point.x - resizing.anchorX, point.y - resizing.anchorY);
   const scaleParam = resizing.layer.constructor.PARAMS.find(param => param.name === "scale");
   const minScale = scaleParam && scaleParam.extra ? scaleParam.extra[0] : 0.1;
@@ -822,13 +853,23 @@ view.addEventListener("pointerdown", (e) => {
     setPlaying(false);
     view.setPointerCapture(e.pointerId);
     const point = canvasPoint(e);
-    if (isResizeHandle(point)) {
+    const resizeMode = isResizeHandle(point);
+    if (resizeMode) {
       const bounds = selectionBounds;
+      if (resizeMode === "width" || resizeMode === "height") {
+        const horizontal = resizeMode === "width";
+        const size = horizontal ? layer.w : layer.h;
+        resizing = {
+          layer, mode: resizeMode, bounds, size,
+        };
+        view.style.cursor = horizontal ? "ew-resize" : "ns-resize";
+        return;
+      }
       const pointerX = point.x, pointerY = point.y;
       const startDistance = Math.hypot(pointerX - bounds.left, pointerY - bounds.top);
       if (startDistance > 0) {
         resizing = {
-          layer, startDistance, scale: layer.scale,
+          layer, mode: "scale", startDistance, scale: layer.scale,
           offsetX: layer.offset_x || 0, offsetY: layer.offset_y || 0,
           anchorX: bounds.left, anchorY: bounds.top
         };
@@ -866,7 +907,10 @@ view.addEventListener("pointermove", (e) => {
   if (moving) { e.preventDefault(); moveAt(e.clientX, e.clientY); return; }
   if (stroking) { e.preventDefault(); paintAt(e.clientX, e.clientY); }
   else if (canvasTool === "move") {
-    view.style.cursor = isResizeHandle(canvasPoint(e)) ? "nwse-resize" : "grab";
+    const handle = isResizeHandle(canvasPoint(e));
+    view.style.cursor = handle === "width" ? "ew-resize"
+      : handle === "height" ? "ns-resize"
+      : handle === "scale" ? "nwse-resize" : "grab";
   }
 });
 function endPointer() {
