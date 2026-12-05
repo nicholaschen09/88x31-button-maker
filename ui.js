@@ -271,25 +271,26 @@ function rebuildLayers() {
     choose.setAttribute("aria-label", "Select " + layer.name);
     if (i === sel) choose.setAttribute("aria-current", "true");
     choose.onclick = (event) => { event.stopPropagation(); sel = i; setCanvasTool("move"); rebuildLayers(); rebuildProps(); };
-    const edit = document.createElement("button");
-    edit.type = "button";
-    edit.className = "layer-edit";
-    edit.textContent = "Edit";
-    edit.setAttribute("aria-label", "Edit " + layer.name);
-    edit.onclick = (event) => { event.stopPropagation(); sel = i; setCanvasTool("move"); rebuildLayers(); rebuildProps(); showProps(); };
-    const duplicate = document.createElement("button");
-    duplicate.type = "button";
-    duplicate.className = "layer-duplicate";
-    duplicate.textContent = "Duplicate";
-    duplicate.setAttribute("aria-label", "Duplicate " + layer.name);
-    duplicate.onclick = (event) => { event.stopPropagation(); duplicateLayer(i); };
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "layer-delete";
-    remove.textContent = "Delete";
-    remove.setAttribute("aria-label", "Delete " + layer.name);
-    remove.onclick = (event) => { event.stopPropagation(); deleteLayer(i); };
-    li.appendChild(cb); li.appendChild(choose); li.appendChild(edit); li.appendChild(duplicate); li.appendChild(remove);
+    const menu = document.createElement("details");
+    menu.className = "layer-menu";
+    menu.addEventListener("click", (event) => event.stopPropagation());
+    const trigger = document.createElement("summary");
+    trigger.textContent = "⋮";
+    trigger.setAttribute("aria-label", "Actions for " + layer.name);
+    const menuItems = document.createElement("div");
+    menuItems.className = "layer-menu-items";
+    const addMenuAction = (label, action) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.onclick = action;
+      menuItems.appendChild(button);
+    };
+    addMenuAction("Edit", () => { sel = i; setCanvasTool("move"); rebuildLayers(); rebuildProps(); showProps(); });
+    addMenuAction("Duplicate", () => duplicateLayer(i));
+    addMenuAction("Delete", () => deleteLayer(i));
+    menu.append(trigger, menuItems);
+    li.appendChild(cb); li.appendChild(choose); li.appendChild(menu);
     ul.appendChild(li);
   }
 }

@@ -51,7 +51,7 @@ input[type=checkbox]{accent-color:var(--mint)}
 .add-row button{flex:none}
 .small-primary{padding:9px 15px}
 #layerlist{list-style:none;margin:18px 0 11px;padding:0;display:flex;flex-direction:column;gap:7px}
-#layerlist li{min-height:49px;display:flex;align-items:center;gap:10px;padding:8px 10px;background:#182530;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:14px}
+#layerlist li{position:relative;min-height:49px;display:flex;align-items:center;gap:10px;padding:8px 10px;width:100%;min-width:0;box-sizing:border-box;background:#182530;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:14px}
 #layerlist li.sel{border-color:#5ea997;background:#1a3539;box-shadow:inset 3px 0 var(--mint)}
 #layerlist li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #layerlist input[type=checkbox]{width:17px;height:17px;margin:0;cursor:pointer}
@@ -309,12 +309,17 @@ select{background-repeat:no-repeat;background-position:right 10px center;backgro
 .code-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
 .code-actions button{flex:1;min-width:120px;font-size:12px}
 #p-code #code-status{min-height:18px;overflow-wrap:anywhere}
-#layerlist .layer-delete{flex:none;border:1px solid #111;border-radius:0;background:#fff;color:#111;padding:4px 7px;font-size:12px;font-weight:500}
-#layerlist .layer-delete:hover{background:#ff5fa8}
 #layerlist .layer-select{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border:0;border-radius:0;background:transparent;padding:4px 0;font-size:13px;font-weight:500}
 #layerlist .layer-select:hover{background:transparent;text-decoration:underline;text-decoration-color:#e13480}
-#layerlist .layer-edit,#layerlist .layer-duplicate{flex:none;border:1px solid #111;border-radius:0;background:#fff;color:#111;padding:4px 7px;font-size:12px;font-weight:500}
-#layerlist .layer-edit:hover,#layerlist .layer-duplicate:hover{background:#ff5fa8}
+#layerlist .layer-menu{position:relative;flex:none}
+#layerlist .layer-menu summary{display:grid;place-items:center;list-style:none;width:30px;height:30px;border:1px solid #111;background:#fff;color:#111;cursor:pointer;font-size:20px;line-height:1}
+#layerlist .layer-menu summary::-webkit-details-marker{display:none}
+#layerlist .layer-menu summary::marker{content:""}
+#layerlist .layer-menu summary:hover,#layerlist .layer-menu[open] summary{background:#ff5fa8}
+#layerlist .layer-menu-items{position:absolute;z-index:20;top:calc(100% + 4px);right:0;display:flex;flex-direction:column;min-width:120px;padding:4px;background:#fff;border:1px solid #111;box-shadow:0 4px 12px #0002}
+#layerlist .layer-menu-items button{border:0;border-radius:0;background:#fff;color:#111;text-align:left;padding:8px 10px;font-size:13px;white-space:nowrap}
+#layerlist .layer-menu-items button:hover{background:#ff5fa8}
+#layerlist .layer-menu-items button:last-child{color:#aa1c54}
 .shape-picker{grid-column:span 2;display:flex;align-items:center;gap:9px;border:1px solid #111;background:#fff;padding:9px}
 .shape-picker label{flex:none;color:#111;font-size:11px;font-weight:700;letter-spacing:.5px}
 .shape-picker select{flex:1;min-width:0;font-size:13px}
