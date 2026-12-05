@@ -952,25 +952,43 @@ class DvdBounce extends Layer {
       return path <= span ? path : 2 * span - path;
     };
     const travelX = t * this.speed_x, travelY = t * this.speed_y;
-    const x = Math.round(reflect(travelX, maxX));
-    const y = Math.round(reflect(travelY, maxY));
+    const x = reflect(travelX, maxX);
+    const y = reflect(travelY, maxY);
     const hits = Math.floor(travelX / maxX) + Math.floor(travelY / maxY);
     const color = hue(hits / 6);
+    const logo = new Frame();
     const rx = (logoW - 1) / 2, ry = (logoH - 1) / 2;
-    const cx = x + rx, cy = y + ry;
+    const cx = rx, cy = ry;
     for (let px = 0; px < logoW; px++) {
       const nx = (px - rx) / rx;
       const py = ry * Math.sqrt(Math.max(0, 1 - nx * nx));
-      img.set(x + px, Math.round(cy + py), color);
-      img.set(x + px, Math.round(cy - py), color);
+      logo.set(px, Math.round(cy + py), [255, 255, 255]);
+      logo.set(px, Math.round(cy - py), [255, 255, 255]);
     }
     for (let py = 0; py < logoH; py++) {
       const ny = (py - ry) / ry;
       const px = rx * Math.sqrt(Math.max(0, 1 - ny * ny));
-      img.set(Math.round(cx + px), y + py, color);
-      img.set(Math.round(cx - px), y + py, color);
+      logo.set(Math.round(cx + px), py, [255, 255, 255]);
+      logo.set(Math.round(cx - px), py, [255, 255, 255]);
     }
-    drawText(img, x + Math.round((logoW - textW) / 2), y + 2, text, color, textScale);
+    drawText(logo, Math.round((logoW - textW) / 2), 2, text, [255, 255, 255], textScale);
+    const left = Math.floor(x), top = Math.floor(y);
+    const fracX = x - left, fracY = y - top;
+    const coverage = new Float32Array(W * H);
+    for (let py = 0; py < logoH; py++) for (let px = 0; px < logoW; px++) {
+      if (!logo.d[(py * W + px) * 4 + 3]) continue;
+      for (const [dy, wy] of [[0, 1 - fracY], [1, fracY]])
+        for (const [dx, wx] of [[0, 1 - fracX], [1, fracX]]) {
+          const tx = left + px + dx, ty = top + py + dy;
+          if (!wx || !wy || tx < 0 || tx >= W || ty < 0 || ty >= H) continue;
+          const index = ty * W + tx;
+          coverage[index] = Math.min(1, coverage[index] + wx * wy);
+        }
+    }
+    for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+      const amount = coverage[py * W + px];
+      if (amount) img.blend(px, py, color, amount);
+    }
   }
 }
 register(DvdBounce, "DvdBounce", "DVD bounce", "extra", [
