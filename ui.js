@@ -16,6 +16,7 @@ window.onerror = function (msg, src, line) {
 let scene = TEMPLATES[1][1]();
 let t = 0, playing = true, sel = scene.layers.length - 1;
 let pendingPlacement = null;
+let copiedLayer = null;
 let codeDirty = false;
 let sceneHistory = [], sceneHistoryIndex = -1, historyTimer = null;
 let savedColors = [];
@@ -123,6 +124,24 @@ function getLayerBounds(layer) {
     right: centerX + (maxX + 0.5 - centerX) * scale + offsetX + 0.5,
     bottom: centerY + (maxY + 0.5 - centerY) * scale + offsetY + 0.5
   };
+}
+function layerAtPoint(x, y) {
+  const pixelX = Math.floor(x), pixelY = Math.floor(y);
+  const centerX = (W - 1) / 2, centerY = (H - 1) / 2;
+  for (let i = scene.layers.length - 1; i >= 0; i--) {
+    const layer = scene.layers[i];
+    if (!layer || layer.visible === false) continue;
+    const scale = Math.max(0.1, Number.isFinite(layer.scale) ? layer.scale : 1);
+    const sourceX = Math.round((pixelX - Math.round(layer.offset_x || 0) - centerX) / scale + centerX);
+    const sourceY = Math.round((pixelY - Math.round(layer.offset_y || 0) - centerY) / scale + centerY);
+    if (sourceX < 0 || sourceX >= W || sourceY < 0 || sourceY >= H) continue;
+    const mask = new E.Frame();
+    const layerTime = layer.constructor.TYPE === "DvdBounce" ? t
+      : ((t % scene.duration) + scene.duration) % scene.duration;
+    layer.draw(mask, layerTime, scene);
+    if (mask.d[(sourceY * W + sourceX) * 4 + 3]) return i;
+  }
+  return -1;
 }
 function drawSelectionOverlay() {
   selectionBounds = null;
@@ -294,6 +313,18 @@ function duplicateLayer(index) {
   scene.layers.splice(index + 1, 0, copy);
   sel = index + 1;
   rebuildLayers(); rebuildProps(); autosave();
+}
+function pasteLayer() {
+  if (!copiedLayer) return;
+  const copy = E.Layer.fromDict(copiedLayer);
+  copy.name = (copiedLayer.name || copy.constructor.LABEL) + " copy";
+  const insertAt = sel >= 0 ? sel + 1 : scene.layers.length;
+  scene.layers.splice(insertAt, 0, copy);
+  sel = insertAt;
+  pendingPlacement = null;
+  setCanvasTool("move");
+  rebuildLayers(); rebuildProps(); autosave();
+  $("canvas-tip").textContent = "Layer duplicated. Drag to move it or resize with its canvas handles.";
 }
 function reorderLayer(sourceIndex, targetIndex, insertAfter) {
   if (sourceIndex === targetIndex) return;
@@ -846,14 +877,25 @@ function moveAt(clientX, clientY) {
   if (yInput) yInput.value = moving.layer[yProp];
 }
 view.addEventListener("pointerdown", (e) => {
-  const layer = pendingPlacement || scene.layers[sel];
+  let layer = pendingPlacement || scene.layers[sel];
   if (!layer) return;
   if (canvasTool === "move") {
     e.preventDefault();
     setPlaying(false);
     view.setPointerCapture(e.pointerId);
     const point = canvasPoint(e);
-    const resizeMode = isResizeHandle(point);
+    let resizeMode = isResizeHandle(point);
+    if (!pendingPlacement && !resizeMode) {
+      const hitIndex = layerAtPoint(point.x, point.y);
+      if (hitIndex >= 0) {
+        if (hitIndex !== sel) {
+          sel = hitIndex;
+          rebuildLayers(); rebuildProps();
+        }
+        layer = scene.layers[sel];
+      }
+      resizeMode = isResizeHandle(point);
+    }
     if (resizeMode) {
       const bounds = selectionBounds;
       if (resizeMode === "width" || resizeMode === "height") {
@@ -1150,7 +1192,17 @@ document.addEventListener("keydown", (event) => {
   if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
   if (event.target.closest("input, textarea, select, [contenteditable='true']")) return;
   const key = event.key.toLowerCase();
-  if (key === "z") {
+  if (key === "c") {
+    const layer = pendingPlacement || scene.layers[sel];
+    if (!layer) return;
+    event.preventDefault();
+    copiedLayer = layer.toDict();
+    $("canvas-tip").textContent = "Copied " + layer.name + ". Press Command+V to duplicate it.";
+  } else if (key === "v") {
+    if (!copiedLayer) return;
+    event.preventDefault();
+    pasteLayer();
+  } else if (key === "z") {
     event.preventDefault();
     if (event.shiftKey) redoScene(); else undoScene();
   } else if (key === "y") {
