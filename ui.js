@@ -15,6 +15,7 @@ window.onerror = function (msg, src, line) {
 // ---------------------------------------------------------------- state
 let scene = TEMPLATES[1][1]();
 let t = 0, playing = true, sel = scene.layers.length - 1;
+let pendingPlacement = null;
 let codeDirty = false;
 let sceneHistory = [], sceneHistoryIndex = -1, historyTimer = null;
 let savedColors = [];
@@ -56,7 +57,14 @@ function tick(now) {
   requestAnimationFrame(tick);
 }
 function draw() {
-  const frame = scene.render(t);
+  let frame;
+  if (pendingPlacement) {
+    scene.layers.push(pendingPlacement);
+    try { frame = scene.render(t); }
+    finally { scene.layers.pop(); }
+  } else {
+    frame = scene.render(t);
+  }
   imgData.data.set(frame.d);
   octx.putImageData(imgData, 0, 0);
   vctx.imageSmoothingEnabled = false;
@@ -152,6 +160,7 @@ TEMPLATES.slice(exampleStart).forEach(([name, makeScene], offset) => {
   examples.appendChild(button);
 });
 function loadTemplate(i) {
+  pendingPlacement = null;
   activeTemplate = i;
   tplSel.value = i;
   examples.querySelectorAll(".example-button").forEach((button, offset) => {
@@ -180,11 +189,21 @@ for (const [key, label] of E.CATEGORIES) {
   }
   addSel.appendChild(og);
 }
-$("addbtn").onclick = () => {
-  scene.layers.push(new E.REGISTRY[addSel.value]({}));
-  sel = scene.layers.length - 1;
+function beginPlacement(type, configure) {
+  const LayerType = E.REGISTRY[type];
+  if (!LayerType) throw new Error("Unknown layer type: " + type);
+  const layer = new LayerType({});
+  if (configure) configure(layer);
+  pendingPlacement = layer;
   setCanvasTool("move");
-  rebuildLayers(); rebuildProps(); showProps(); autosave();
+  rebuildProps();
+  showProps();
+  $("canvas-tip").textContent = "Preview the " + layer.name.toLowerCase() +
+    " layer. Drag to position it, then use Edit layer to adjust its settings.";
+  return layer;
+}
+$("addbtn").onclick = () => {
+  beginPlacement(addSel.value);
 };
 function deleteLayer(index) {
   if (index < 0 || index >= scene.layers.length) return;
@@ -241,10 +260,17 @@ function rebuildLayers() {
   for (let i = scene.layers.length - 1; i >= 0; i--) {
     const layer = scene.layers[i];
     const li = document.createElement("li");
-    li.draggable = true;
-    li.ondragstart = (event) => {
+    const dragHandle = document.createElement("span");
+    dragHandle.className = "layer-drag-handle";
+    dragHandle.textContent = "⠿";
+    dragHandle.draggable = true;
+    dragHandle.setAttribute("role", "img");
+    dragHandle.setAttribute("aria-label", `Drag ${layer.name} to reorder. Use Move up or Move down for keyboard reordering.`);
+    dragHandle.title = "Drag to reorder";
+    dragHandle.ondragstart = (event) => {
       dragIndex = i;
       event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", String(i));
       li.classList.add("dragging");
     };
     li.ondragover = (event) => { event.preventDefault(); li.classList.add("drag-over"); };
@@ -257,9 +283,13 @@ function rebuildLayers() {
         reorderLayer(dragIndex, i, event.clientY >= bounds.top + bounds.height / 2);
       }
     };
-    li.ondragend = () => { li.classList.remove("dragging", "drag-over"); };
+    dragHandle.ondragend = () => { li.classList.remove("dragging", "drag-over"); };
     if (i === sel) li.classList.add("sel");
     li.onclick = () => { sel = i; setCanvasTool("move"); rebuildLayers(); rebuildProps(); };
+    const order = document.createElement("span");
+    order.className = "layer-order";
+    order.textContent = String(scene.layers.length - i);
+    order.setAttribute("aria-label", `Layer order ${scene.layers.length - i}; 1 is in front`);
     const cb = document.createElement("input");
     cb.type = "checkbox"; cb.checked = layer.visible;
     cb.setAttribute("aria-label", "Show " + layer.name);
@@ -291,7 +321,7 @@ function rebuildLayers() {
     addMenuAction("Duplicate", () => duplicateLayer(i));
     addMenuAction("Delete", () => deleteLayer(i));
     menu.append(trigger, menuItems);
-    li.appendChild(cb); li.appendChild(choose); li.appendChild(menu);
+    li.append(order, cb, choose, dragHandle, menu);
     ul.appendChild(li);
   }
 }
@@ -353,7 +383,8 @@ function buildPaletteEditor(layer) {
     apply.title = "Apply " + color;
     apply.onclick = () => {
       layer[paletteTarget] = hexToRGB(color);
-      autosave(); rebuildProps();
+      if (!pendingPlacement) autosave();
+      rebuildProps();
     };
     const remove = document.createElement("button");
     remove.type = "button";
@@ -380,25 +411,60 @@ function rebuildProps() {
   const box = $("props");
   box.innerHTML = "";
   $("pixtools").innerHTML = "";
-  const layer = scene.layers[sel];
+  const layer = pendingPlacement || scene.layers[sel];
   if (!layer) { box.innerHTML = "<div class='hint'>No layer selected.</div>"; return; }
+  const persist = () => { if (!pendingPlacement) autosave(); };
+  if (pendingPlacement) {
+    const placementActions = document.createElement("div");
+    placementActions.className = "placement-actions";
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "small-primary";
+    add.textContent = "Add to canvas";
+    add.onclick = () => {
+      scene.layers.push(pendingPlacement);
+      sel = scene.layers.length - 1;
+      pendingPlacement = null;
+      setCanvasTool("move");
+      rebuildLayers(); rebuildProps(); autosave();
+      $("canvas-tip").textContent = "Layer added. Drag to move it, or adjust its settings in Edit layer.";
+    };
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.textContent = "Cancel preview";
+    cancel.onclick = () => {
+      pendingPlacement = null;
+      rebuildProps();
+      $("canvas-tip").textContent = "Preview canceled.";
+    };
+    placementActions.append(add, cancel);
+    box.appendChild(placementActions);
+    const hint = document.createElement("p");
+    hint.className = "hint";
+    hint.textContent = "Preview only — drag it on the canvas and adjust its settings, then add it when ready.";
+    box.appendChild(hint);
+  }
   const nameRow = row("name");
   const nameIn = document.createElement("input");
   nameIn.type = "text"; nameIn.value = layer.name;
-  nameIn.oninput = () => { layer.name = nameIn.value; rebuildLayers(); autosave(); };
+  nameIn.oninput = () => { layer.name = nameIn.value; rebuildLayers(); persist(); };
   nameRow.appendChild(nameIn); box.appendChild(nameRow);
   const paletteEditor = buildPaletteEditor(layer);
   if (paletteEditor) box.appendChild(paletteEditor);
   const animatable = layer.constructor.TYPE === "PixelArt" || layer.constructor.TYPE === "ShapeLayer";
   const colorMode = layer.animation === "Color fade" || layer.animation === "Color swap";
+  const renderedParams = new Set();
   for (const p of layer.constructor.PARAMS) {
+    if (renderedParams.has(p.name)) continue;
+    renderedParams.add(p.name);
     if (p.name === "scale") {
       const heading = document.createElement("h3");
       heading.className = "prop-heading";
-      heading.textContent = "Transform";
+      heading.textContent = layer.constructor.TYPE === "TextLayer" && p.kind === "int"
+        ? "Text size" : "Transform";
       box.appendChild(heading);
     }
-    if (layer.constructor.TYPE === "ShapeLayer" && p.name === "x") {
+    if (["ShapeLayer", "TextLayer"].includes(layer.constructor.TYPE) && p.name === "x") {
       const heading = document.createElement("h3");
       heading.className = "prop-heading";
       heading.textContent = "Position";
@@ -410,7 +476,8 @@ function rebuildProps() {
       heading.textContent = "Size";
       box.appendChild(heading);
     }
-    if (p.name === "offset_x" && layer.constructor.TYPE !== "ShapeLayer") {
+    if (p.name === "offset_x" &&
+        !["ShapeLayer", "TextLayer"].includes(layer.constructor.TYPE)) {
       const heading = document.createElement("h3");
       heading.className = "prop-heading";
       heading.textContent = "Position";
@@ -438,7 +505,7 @@ function rebuildProps() {
       w.value = layer[p.name];
       w.oninput = () => {
         const v = p.kind === "int" ? parseInt(w.value, 10) : parseFloat(w.value);
-        if (!isNaN(v)) { layer[p.name] = v; autosave(); }
+        if (!isNaN(v)) { layer[p.name] = v; persist(); }
       };
       const axis = p.name === "x" || p.name === "offset_x" ? "x"
         : p.name === "y" || p.name === "offset_y" ? "y" : null;
@@ -462,7 +529,7 @@ function rebuildProps() {
             const max = p.extra ? p.extra[1] : Infinity;
             layer[p.name] = Math.max(min, Math.min(max, value));
             w.value = layer[p.name];
-            autosave();
+            persist();
           };
           control.appendChild(button);
         }
@@ -474,11 +541,11 @@ function rebuildProps() {
       w = document.createElement("input");
       w.type = "checkbox"; w.checked = !!layer[p.name];
       w.style.flex = "0 0 24px"; w.style.height = "24px";
-      w.onchange = () => { layer[p.name] = w.checked; autosave(); };
+      w.onchange = () => { layer[p.name] = w.checked; persist(); };
     } else if (p.kind === "color") {
       w = document.createElement("input");
       w.type = "color"; w.value = rgbToHex(layer[p.name]);
-      w.oninput = () => { layer[p.name] = hexToRGB(w.value); autosave(); };
+      w.oninput = () => { layer[p.name] = hexToRGB(w.value); persist(); };
     } else if (p.kind === "choice") {
       w = document.createElement("select");
       for (const opt of p.extra) {
@@ -488,13 +555,13 @@ function rebuildProps() {
       }
       w.value = layer[p.name];
       w.onchange = () => {
-        layer[p.name] = w.value; autosave();
+        layer[p.name] = w.value; persist();
         if (animatable && p.name === "animation") rebuildProps();
       };
     } else {
       w = document.createElement("input");
       w.type = "text"; w.value = layer[p.name];
-      w.oninput = () => { layer[p.name] = w.value; autosave(); };
+      w.oninput = () => { layer[p.name] = w.value; persist(); };
     }
     if (!r.contains(w)) r.appendChild(w);
     box.appendChild(r);
@@ -599,24 +666,38 @@ let stroking = false, moving = null;
 function moveAt(clientX, clientY) {
   if (!moving) return;
   const r = view.getBoundingClientRect();
-  moving.layer.offset_x = Math.max(-W, Math.min(W,
-    moving.x + Math.round((clientX - moving.clientX) / r.width * W)));
-  moving.layer.offset_y = Math.max(-H, Math.min(H,
-    moving.y + Math.round((clientY - moving.clientY) / r.height * H)));
-  const xInput = document.querySelector('#props [data-prop="offset_x"]');
-  const yInput = document.querySelector('#props [data-prop="offset_y"]');
-  if (xInput) xInput.value = moving.layer.offset_x;
-  if (yInput) yInput.value = moving.layer.offset_y;
+  const [xProp, yProp] = moving.positionProps;
+  const xParam = moving.layer.constructor.PARAMS.find(param => param.name === xProp);
+  const yParam = moving.layer.constructor.PARAMS.find(param => param.name === yProp);
+  const clamp = (value, param, fallback) => Math.max(
+    param && param.extra ? param.extra[0] : fallback[0],
+    Math.min(param && param.extra ? param.extra[1] : fallback[1], value)
+  );
+  moving.layer[xProp] = clamp(
+    moving.x + Math.round((clientX - moving.clientX) / r.width * W),
+    xParam, [-W, W]
+  );
+  moving.layer[yProp] = clamp(
+    moving.y + Math.round((clientY - moving.clientY) / r.height * H),
+    yParam, [-H, H]
+  );
+  const xInput = document.querySelector(`#props [data-prop="${xProp}"]`);
+  const yInput = document.querySelector(`#props [data-prop="${yProp}"]`);
+  if (xInput) xInput.value = moving.layer[xProp];
+  if (yInput) yInput.value = moving.layer[yProp];
 }
 view.addEventListener("pointerdown", (e) => {
-  const layer = scene.layers[sel];
+  const layer = pendingPlacement || scene.layers[sel];
   if (!layer) return;
   if (canvasTool === "move") {
     e.preventDefault();
     setPlaying(false);
     view.setPointerCapture(e.pointerId);
-    moving = { layer, clientX: e.clientX, clientY: e.clientY,
-      x: layer.offset_x || 0, y: layer.offset_y || 0 };
+    const hasXY = layer.constructor.PARAMS.some(param => param.name === "x") &&
+      layer.constructor.PARAMS.some(param => param.name === "y");
+    const positionProps = hasXY ? ["x", "y"] : ["offset_x", "offset_y"];
+    moving = { layer, positionProps, clientX: e.clientX, clientY: e.clientY,
+      x: layer[positionProps[0]] || 0, y: layer[positionProps[1]] || 0 };
     view.style.cursor = "grabbing";
     return;
   }
@@ -642,7 +723,7 @@ view.addEventListener("pointermove", (e) => {
   if (stroking) { e.preventDefault(); paintAt(e.clientX, e.clientY); }
 });
 function endPointer() {
-  if (moving || stroking) autosave();
+  if ((moving || stroking) && !pendingPlacement) autosave();
   moving = null; stroking = false; lastPaint = null;
   view.style.cursor = canvasTool === "move" ? "grab" : "crosshair";
 }
@@ -804,6 +885,7 @@ function parseProjectJSON(txt) {
   return E.Scene.fromDict(data);
 }
 function replaceScene(nextScene) {
+  pendingPlacement = null;
   scene = nextScene;
   t = 0; sel = scene.layers.length - 1;
   pix.frame = 0; pix.scrubbed = false; pix.undo.length = 0;
@@ -903,6 +985,7 @@ window.BadgeStudio = {
   get pix() { return pix; },
   get tool() { return canvasTool; },
   addLayer(type) {
+    pendingPlacement = null;
     const layer = new E.REGISTRY[type]({});
     scene.layers.push(layer);
     sel = scene.layers.length - 1;
@@ -910,8 +993,15 @@ window.BadgeStudio = {
     rebuildLayers(); rebuildProps(); showProps(); autosave();
     return layer;
   },
+  beginPlacement,
+  cancelPlacement() {
+    if (!pendingPlacement) return;
+    pendingPlacement = null;
+    rebuildProps();
+  },
   selectLayer(index) {
     if (index < 0 || index >= scene.layers.length) return;
+    pendingPlacement = null;
     sel = index; setCanvasTool("move"); rebuildLayers(); rebuildProps();
   },
   setTool: setCanvasTool,

@@ -30,23 +30,17 @@
   });
   $("quick-draw").addEventListener("click", draw);
   $("quick-text").addEventListener("click", () => {
-    studio.addLayer("TextLayer");
-    studio.setTool("move");
-    openEditor();
-    studio.setTip("Drag to position this text layer, or fine-tune it in Edit layer.");
+    studio.beginPlacement("TextLayer");
   });
-  function addShape(kind) {
-    const layer = studio.addLayer("ShapeLayer");
-    layer.shape = kind;
-    layer.name = kind;
-    studio.refresh();
-    studio.setTool("move");
-    openEditor();
-    studio.setTip("Drag to position this " + kind.toLowerCase() + ", or fine-tune it in Edit layer.");
+  function previewShape(kind) {
+    studio.beginPlacement("ShapeLayer", (layer) => {
+      layer.shape = kind;
+      layer.name = kind;
+    });
   }
-  $("quick-shape").addEventListener("click", () => addShape("Rectangle"));
+  $("quick-shape").addEventListener("click", () => previewShape("Rectangle"));
   $("shape-kind").addEventListener("change", (event) => {
-    if (event.target.value) addShape(event.target.value);
+    if (event.target.value) previewShape(event.target.value);
     event.target.value = "";
   });
   $("quick-image").addEventListener("click", () => $("image-file").click());
