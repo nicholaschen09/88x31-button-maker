@@ -38,8 +38,13 @@
       layer.name = kind;
     });
   }
-  $("quick-shape").addEventListener("click", () => previewShape("Rectangle"));
-  $("shape-kind").addEventListener("change", (event) => {
+  const shapeKind = $("shape-kind");
+  $("quick-shape").addEventListener("click", () => {
+    shapeKind.focus();
+    if (typeof shapeKind.showPicker === "function") shapeKind.showPicker();
+    else shapeKind.click();
+  });
+  shapeKind.addEventListener("change", (event) => {
     if (event.target.value) previewShape(event.target.value);
     event.target.value = "";
   });
