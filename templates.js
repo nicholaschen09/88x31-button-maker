@@ -8,7 +8,7 @@ const {
   Fill, DitherGradient, Checkerboard, DiagonalStripes, Starfield, Plasma, Panel,
   MatrixRain, SolidBorder, BevelBorder, MarchingAnts, BorderChase, TwinkleBorder,
   TextLayer, FireText, SlotReel, Sparkles, Lightning, FallingBits, Fireworks,
-  Scanlines, Glitch, MarqueeLights
+  Scanlines, Glitch, MarqueeLights, DvdBounce
 } = REGISTRY;
 
 function pixelLayer(name, paint) {
@@ -175,6 +175,9 @@ return [
       new TextLayer({ name: "Noel sign", text: "NOEL", x: 30, y: 3, scale: 2, color: [255, 232, 170] }),
       new SolidBorder({ color: [129, 177, 194] })
     ]);
-  }]
+  }],
+  ["DVD screensaver", () => new Scene("dvd-screensaver", 6, [
+    new Fill({ color: [8, 12, 24] }),
+    new DvdBounce({ speed_x: 28, speed_y: 10 })])]
 ];
 });

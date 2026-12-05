@@ -940,6 +940,44 @@ register(Fireworks, "Fireworks", "Fireworks", "extra", [
   P("rainbow", "bool", true), P("gravity", "float", 9, [0, 30, 0.5]),
   P("seed", "int", 3, [0, 999, 1])]);
 
+class DvdBounce extends Layer {
+  draw(img, t) {
+    const textScale = this.logo_size;
+    const text = "DVD";
+    const textW = textWidth(text, textScale), textH = 5 * textScale;
+    const logoW = textW + 6, logoH = textH + 4;
+    const maxX = W - logoW, maxY = H - logoH;
+    const reflect = (distance, span) => {
+      const path = ((distance % (2 * span)) + 2 * span) % (2 * span);
+      return path <= span ? path : 2 * span - path;
+    };
+    const travelX = t * this.speed_x, travelY = t * this.speed_y;
+    const x = Math.round(reflect(travelX, maxX));
+    const y = Math.round(reflect(travelY, maxY));
+    const hits = Math.floor(travelX / maxX) + Math.floor(travelY / maxY);
+    const color = hue(hits / 6);
+    const rx = (logoW - 1) / 2, ry = (logoH - 1) / 2;
+    const cx = x + rx, cy = y + ry;
+    for (let px = 0; px < logoW; px++) {
+      const nx = (px - rx) / rx;
+      const py = ry * Math.sqrt(Math.max(0, 1 - nx * nx));
+      img.set(x + px, Math.round(cy + py), color);
+      img.set(x + px, Math.round(cy - py), color);
+    }
+    for (let py = 0; py < logoH; py++) {
+      const ny = (py - ry) / ry;
+      const px = rx * Math.sqrt(Math.max(0, 1 - ny * ny));
+      img.set(Math.round(cx + px), y + py, color);
+      img.set(Math.round(cx - px), y + py, color);
+    }
+    drawText(img, x + Math.round((logoW - textW) / 2), y + 2, text, color, textScale);
+  }
+}
+register(DvdBounce, "DvdBounce", "DVD bounce", "extra", [
+  P("logo_size", "int", 2, [1, 3, 1]),
+  P("speed_x", "float", 18, [1, 60, 1], "horizontal speed"),
+  P("speed_y", "float", 9, [1, 40, 1], "vertical speed")]);
+
 class Scanlines extends Layer {
   draw(img, t) {
     const band = (t * this.roll_speed) % (H + 12) - 6;
