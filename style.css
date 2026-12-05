@@ -261,6 +261,7 @@ input[type=color]{border-radius:0;background:#fff;border-color:#111}
 #p-export #embed-code,#p-export #share-link{width:100%;min-height:54px;resize:vertical;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;margin:10px 0 6px}
 #p-export #copy-embed,#p-export #copy-share{width:100%;font-size:12px}
 .template-examples{margin-top:15px;padding:13px;border:1px solid #111;background:#fff}
+.guide+.template-examples{width:min(100%,760px);margin:0 auto 18px}
 .examples-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:10px}
 .examples-heading h3{margin:3px 0 0;font-size:15px;font-weight:500}
 .examples-heading>span{font-size:12px;color:#555}
