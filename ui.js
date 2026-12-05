@@ -836,9 +836,9 @@ view.addEventListener("pointerdown", (e) => {
         return;
       }
     }
-    const hasXY = layer.constructor.PARAMS.some(param => param.name === "x") &&
-      layer.constructor.PARAMS.some(param => param.name === "y");
-    const positionProps = hasXY ? ["x", "y"] : ["offset_x", "offset_y"];
+    const hasOffset = layer.constructor.PARAMS.some(param => param.name === "offset_x") &&
+      layer.constructor.PARAMS.some(param => param.name === "offset_y");
+    const positionProps = hasOffset ? ["offset_x", "offset_y"] : ["x", "y"];
     moving = { layer, positionProps, clientX: e.clientX, clientY: e.clientY,
       x: layer[positionProps[0]] || 0, y: layer[positionProps[1]] || 0 };
     view.style.cursor = "grabbing";
